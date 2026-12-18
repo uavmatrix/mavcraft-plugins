@@ -1,0 +1,41 @@
+name: Report a plugin
+description: A listed plugin is harmful, misleading, broken or breaks its licence.
+title: "[Report]: "
+labels: ["report", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping keep the store safe. If the problem could be exploited or puts aircraft at risk, report it privately instead: [security advisory](https://github.com/uavmatrix/mavcraft-plugins/security/advisories/new) or support@uavmatrix.com.
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin id
+      placeholder: com.example.my-plugin
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: 1.0.0
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong?
+      options:
+        - It does something its description and permissions don't say
+        - It sends data somewhere it shouldn't
+        - It affected a flight
+        - It is broken or crashes MavCraft
+        - It copies someone else's work or breaks a licence
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: Steps, screenshots, logs (MavCraft › Help › Save support bundle).
+    validations:
+      required: true

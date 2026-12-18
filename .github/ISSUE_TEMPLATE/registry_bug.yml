@@ -1,0 +1,17 @@
+name: Problem with this repository
+description: The registry, its workflows, the docs, the template or the Rain watch example.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect? Link the workflow run or pull request if there is one.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MavCraft version
+      placeholder: v0.2.0

@@ -1,12 +1,12 @@
 # Checks a pull request: every listed plugin is fetched at its pinned commit,
-# validated and packed exactly as publish.yml will do it. Nothing is signed or
-# published here, and no secrets are available.
+# validated and packed exactly as publish.yml will do it, and the pull request
+# rules in scripts/check-pr.mjs hold. Nothing is signed or published here, and
+# no secrets are available (pull_request, never pull_request_target).
 name: Check
 
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,8 +35,17 @@ jobs:
       - name: Install mavcraft-plugin
         run: |
           command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --branch "$MAVCRAFT_REF" mavcraft-plugins --bin mavcraft-plugin
+      - name: Listings and pull request rules
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          # Owners, members and collaborators may change official listings, scripts and workflows.
+          MAINTAINER: ${{ contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }}
+        run: node scripts/check-pr.mjs
       - name: Example plugin tests
         run: node --test examples/*/*.test.js
+      - name: Template and examples are valid plugins
+        run: |
+          for d in templates/*/ examples/*/; do mavcraft-plugin check "$d"; done
       - name: Build every listed plugin
         run: node scripts/build-index.mjs --out dist
       - name: Show the list
