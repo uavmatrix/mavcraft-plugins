@@ -1,0 +1,68 @@
+# On main: build every listed plugin, upload new packages as release assets
+# (one release per plugin version, tag <id>-v<version>), then sign index.json
+# with the registry key and upload it to the "index" release. MavCraft reads
+# https://github.com/uavmatrix/mavcraft-plugins/releases/download/index/index.json
+# and refuses it unless index.json.sig verifies with a key it ships.
+#
+# Secret: MCPLUGIN_SIGNING_KEY = base64 of a 32-byte Ed25519 seed
+# (`openssl rand -base64 32`). Its public key is printed in this job's log.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  MAVCRAFT_REF: main
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/mavcraft-plugin
+          key: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-${{ github.run_id }}
+          restore-keys: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-
+      - name: Install mavcraft-plugin
+        run: |
+          command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --branch "$MAVCRAFT_REF" mavcraft-plugins --bin mavcraft-plugin
+      - name: Build every listed plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The list now published: unchanged plugins keep their date and commit.
+          gh release download index --pattern index.json --output previous.json || echo '{"plugins":[]}' > previous.json
+          node scripts/build-index.mjs --out dist --previous previous.json
+      - name: Upload new packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/upload-packages.mjs dist
+      - name: Sign and publish the list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MCPLUGIN_SIGNING_KEY: ${{ secrets.MCPLUGIN_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          echo "Registry public key (goes in MavCraft's registry::KEYS): $(mavcraft-plugin public-key)"
+          mavcraft-plugin sign dist/index.json > dist/index.json.sig
+          mavcraft-plugin verify dist/index.json dist/index.json.sig "$(mavcraft-plugin public-key)"
+          gh release view index >/dev/null 2>&1 || gh release create index --title "Plugin list" --notes "The signed plugin list MavCraft reads. Updated on every merge to main." --latest=false
+          gh release upload index dist/index.json dist/index.json.sig --clobber

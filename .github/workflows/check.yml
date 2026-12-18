@@ -1,0 +1,42 @@
+# Checks a pull request: every listed plugin is fetched at its pinned commit,
+# validated and packed exactly as publish.yml will do it. Nothing is signed or
+# published here, and no secrets are available.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+env:
+  # The mavcraft-plugin tool comes from MavCraft's own repository.
+  MAVCRAFT_REF: main
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/mavcraft-plugin
+          key: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-${{ github.run_id }}
+          restore-keys: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-
+      - name: Install mavcraft-plugin
+        run: |
+          command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --branch "$MAVCRAFT_REF" mavcraft-plugins --bin mavcraft-plugin
+      - name: Example plugin tests
+        run: node --test examples/*/*.test.js
+      - name: Build every listed plugin
+        run: node scripts/build-index.mjs --out dist
+      - name: Show the list
+        run: cat dist/index.json

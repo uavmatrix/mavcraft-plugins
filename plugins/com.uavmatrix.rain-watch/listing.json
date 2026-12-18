@@ -1,0 +1,9 @@
+{
+  "section": "official",
+  "reviewed": true,
+  "source": {
+    "repo": "self",
+    "path": "examples/rain-watch",
+    "commit": "self"
+  }
+}
