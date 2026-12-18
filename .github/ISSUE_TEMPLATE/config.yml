@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Bug in the MavCraft app or its Plugins page
+    url: https://github.com/uavmatrix/mavcraft/issues/new/choose
+    about: The app itself, installing, the sandbox or the SDK.
+  - name: Security issue
+    url: https://github.com/uavmatrix/mavcraft-plugins/security/advisories/new
+    about: Report security problems privately, not as a public issue.
+  - name: Questions
+    url: https://github.com/uavmatrix/mavcraft-plugins/blob/main/SUPPORT.md
+    about: Where to ask about writing plugins.

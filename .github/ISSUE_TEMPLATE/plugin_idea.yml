@@ -1,0 +1,22 @@
+name: Plugin idea
+description: A plugin you'd like someone to build.
+title: "[Idea]: "
+labels: ["idea"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What should it do?
+      description: What would you see or be able to do in MavCraft?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: The flight, the drone, the job it helps with.
+  - type: textarea
+    id: data
+    attributes:
+      label: Data or services
+      description: Any website, API or hardware it would need.

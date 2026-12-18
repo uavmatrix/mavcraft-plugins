@@ -1,0 +1,38 @@
+# Rain watch: an example MavCraft plugin (host API 1).
+#
+# A gadget that shows rain in the next two hours, in 15-minute steps, where
+# the drone is, and warns before rain reaches it while it flies. It uses
+# Open-Meteo's 15-minute forecast, which MavCraft's own weather card doesn't.
+id = "com.uavmatrix.rain-watch"
+name = "Rain watch"
+version = "1.0.0"
+api = 1
+mavcraft = ">=0.1"
+kind = "ui"
+author = "UAVmatrix"
+license = "MIT"
+description = "Rain in the next two hours where your drone is, in 15-minute steps, with a warning before it reaches you while you fly. An example plugin: read its source to see how plugins work."
+category = "weather"
+source = "https://github.com/uavmatrix/mavcraft-plugins/tree/main/examples/rain-watch"
+icon = "icon.svg"
+entry = "index.html"
+permissions = ["telemetry.read", "gadget", "net", "notify", "storage"]
+
+[net]
+domains = ["api.open-meteo.com"]
+
+[[gadgets]]
+id = "rain"
+name = "Rain watch"
+width = 250
+height = 132
+
+[i18n.nb]
+name = "Regnvakt"
+description = "Regn de neste to timene der dronen er, i steg på 15 minutter, med varsel før regnet når deg mens du flyr. Et eksempel-tillegg: les kildekoden for å se hvordan tillegg virker."
+gadgets = { rain = "Regnvakt" }
+
+[i18n.de]
+name = "Regenwächter"
+description = "Regen in den nächsten zwei Stunden dort, wo deine Drohne ist, in 15-Minuten-Schritten, mit einer Warnung, bevor er dich im Flug erreicht. Ein Beispiel-Plugin: lies den Quellcode, um zu sehen, wie Plugins funktionieren."
+gadgets = { rain = "Regenwächter" }

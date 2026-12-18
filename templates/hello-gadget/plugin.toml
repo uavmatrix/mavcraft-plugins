@@ -1,0 +1,23 @@
+# The smallest working MavCraft plugin. Copy this folder, then change at
+# least id, name, author and source. Full reference: docs/developing.md.
+id = "com.example.hello-gadget"   # reverse domain you own, lower case; never change it once listed
+name = "Hello gadget"
+version = "0.1.0"                 # raise it for every release
+api = 1                           # the MavCraft plugin API this was written for
+mavcraft = ">=0.2"                # MavCraft versions it works with
+kind = "ui"
+author = "Your name"
+license = "MIT"
+description = "Shows the drone's height and flight mode. A starting point for your own plugin."
+category = "tools"
+source = "https://github.com/you/hello-gadget"
+icon = "icon.svg"
+entry = "index.html"
+# Ask only for what you use. Each one is shown to the pilot before installing.
+permissions = ["telemetry.read", "gadget"]
+
+[[gadgets]]
+id = "main"
+name = "Hello"
+width = 220
+height = 96

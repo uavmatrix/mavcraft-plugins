@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!-- MavCraft serves the SDK to every plugin at _sdk/: the look and window.mavcraft. -->
+    <link rel="stylesheet" href="_sdk/mavcraft.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="_sdk/mavcraft.js"></script>
+    <script src="rain.js"></script>
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <div id="app">
+      <div id="headline" class="headline">…</div>
+      <div id="bars" class="bars" aria-hidden="true"></div>
+      <div class="foot">
+        <span id="where" class="mc-dim"></span>
+        <button id="lead" class="lead mc-chip" type="button"></button>
+      </div>
+    </div>
+  </body>
+</html>
