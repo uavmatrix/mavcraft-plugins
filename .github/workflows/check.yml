@@ -91,12 +91,29 @@ jobs:
       - name: Install mavcraft-plugin
         run: |
           command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --branch "$MAVCRAFT_REF" mavcraft-plugins --bin mavcraft-plugin
+      - name: Who opened the pull request
+        id: who
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOGIN: ${{ github.event.pull_request.user.login }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+        # People with write access to this repository are maintainers. The
+        # event's author_association says CONTRIBUTOR for an organisation
+        # member whose membership is private, so ask for the permission.
+        run: |
+          perm=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$LOGIN/permission" --jq .permission 2>/dev/null || echo none)
+          case "$perm:$ASSOCIATION" in
+            admin:*|maintain:*|write:*|*:OWNER|*:MEMBER|*:COLLABORATOR) echo "maintainer=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "maintainer=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+          echo "$LOGIN: $perm ($ASSOCIATION)"
       - name: Listings and pull request rules
         id: rules
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          # Owners, members and collaborators may change official listings, scripts and workflows.
-          MAINTAINER: ${{ contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }}
+          # Maintainers may change official listings, scripts and workflows.
+          MAINTAINER: ${{ steps.who.outputs.maintainer == 'true' }}
         run: node scripts/check-pr.mjs
       - name: Example plugin tests
         run: node --test examples/*/*.test.js
