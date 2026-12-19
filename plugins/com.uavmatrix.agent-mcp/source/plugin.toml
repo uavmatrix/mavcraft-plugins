@@ -1,0 +1,57 @@
+# The Agent MCP: lets AI agents on this computer (Claude Code, Claude
+# Desktop, any MCP client) read the fleet and fly simulators through
+# MavCraft's command gate and supervisor. Its program is a local MCP server
+# (127.0.0.1 only, with a bearer token kept in its own data folder) that
+# reaches MavCraft only through the host API: every flight command goes
+# through the gate, to the drones the pilot allows under Flight access on
+# this plugin's page, within the pilot's limits.
+id = "com.uavmatrix.agent-mcp"
+name = "Agent MCP"
+version = "0.2.0"
+api = 1
+kind = "native"
+author = "UAVmatrix"
+license = "GPL-3.0-or-later"
+description = "Lets AI agents on this computer (Claude Code, Claude Desktop, any MCP client) read your fleet and fly simulators through MavCraft's command gate and supervisor. Real drones stay read-only in this alpha."
+category = "ai"
+source = "https://github.com/uavmatrix/mavcraft-plugins/tree/main/plugins/com.uavmatrix.agent-mcp/source"
+permissions = ["system.full", "telemetry.read", "flight.command", "local.server"]
+vehicles = ["copter", "plane", "vtol", "rover", "boat"]
+firmware = ["ardupilot", "px4"]
+
+[native]
+program = { "x86_64-unknown-linux-gnu" = "bin/linux-x64/agent-mcp", "aarch64-unknown-linux-gnu" = "bin/linux-arm64/agent-mcp", "x86_64-pc-windows-msvc" = "bin/win-x64/agent-mcp.exe", "aarch64-pc-windows-msvc" = "bin/win-arm64/agent-mcp.exe", "x86_64-apple-darwin" = "bin/mac-x64/agent-mcp", "aarch64-apple-darwin" = "bin/mac-arm64/agent-mcp" }
+
+[[settings]]
+id = "port"
+kind = "number"
+name = "Port"
+help = "The MCP server listens on 127.0.0.1 only, on this port. Change it if another program uses it."
+default = 8749
+min = 1024
+max = 65535
+integer = true
+
+[[adds]]
+id = "server"
+kind = "server"
+name = "MCP server on this computer (127.0.0.1)"
+open = "settings"
+
+[[adds]]
+id = "chip"
+kind = "chip"
+name = "Its jobs, with Approve and Stop"
+place = "Top bar, while an agent has a job"
+
+[i18n.nb]
+name = "Agent MCP"
+description = "Lar KI-agenter på denne datamaskinen (Claude Code, Claude Desktop, alle MCP-klienter) lese flåten din og fly simulatorer gjennom MavCrafts kommandoport og overvåker. Ekte droner er bare til lesing i denne alfaen."
+settings = { port = "Port" }
+settings_help = { port = "MCP-serveren lytter bare på 127.0.0.1, på denne porten. Bytt den hvis et annet program bruker den." }
+adds = { server = "MCP-server på denne datamaskinen (127.0.0.1)", chip = "Jobbene, med Godkjenn og Stopp" }
+
+[i18n.de]
+description = "Lässt KI-Agenten auf diesem Computer (Claude Code, Claude Desktop, jeder MCP-Client) deine Flotte lesen und Simulatoren über MavCrafts Befehlsprüfung und Überwachung fliegen. Echte Drohnen bleiben in dieser Alpha nur lesbar."
+settings_help = { port = "Der MCP-Server hört nur auf 127.0.0.1, auf diesem Port. Ändere ihn, wenn ein anderes Programm ihn nutzt." }
+adds = { server = "MCP-Server auf diesem Computer (127.0.0.1)", chip = "Seine Aufträge, mit Freigeben und Stopp" }

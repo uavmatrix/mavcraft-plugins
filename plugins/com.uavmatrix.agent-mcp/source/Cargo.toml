@@ -1,0 +1,35 @@
+# The Agent MCP: a full-access plugin whose program serves MavCraft's agent
+# tools to MCP clients (Claude Code, Claude Desktop...) on 127.0.0.1, and
+# reaches MavCraft only through the host API on its stdin and stdout. Build
+# it with ./build.sh, which puts the program for this computer under bin/.
+# Never commit bin/: the registry builds the programs from this source.
+[package]
+name = "agent-mcp"
+version = "0.2.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+description = "MCP server for MavCraft's agent tools, as a full-access plugin on the host API."
+
+[[bin]]
+name = "agent-mcp"
+path = "src/main.rs"
+
+[lib]
+name = "agent_mcp"
+path = "src/lib.rs"
+
+[dependencies]
+# The host API protocol and its client, without MavCraft's host side.
+mavcraft-plugins = { git = "https://github.com/uavmatrix/mavcraft", branch = "main", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.4"
+
+[workspace]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

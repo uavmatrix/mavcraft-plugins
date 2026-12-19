@@ -100,6 +100,10 @@ jobs:
         run: node scripts/check-pr.mjs
       - name: Example plugin tests
         run: node --test examples/*/*.test.js
+      - name: Agent MCP tests
+        run: |
+          cargo test --manifest-path plugins/com.uavmatrix.agent-mcp/source/Cargo.toml
+          cargo clippy --manifest-path plugins/com.uavmatrix.agent-mcp/source/Cargo.toml --all-targets -- -D warnings
       - name: Template and examples are valid plugins
         run: |
           for d in templates/*/ examples/*/; do

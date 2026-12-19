@@ -68,8 +68,11 @@ it can ask for the host API's permissions (`telemetry.read`, `notify`,
 
 The program starts when the plugin runs (installed, on, not blocked, not All
 plugins off, not safe start) and the pilot agreed to `system.full`, in the
-plugin's folder, with `MAVCRAFT_PLUGIN_ID`, `MAVCRAFT_PLUGIN_VERSION` and
-`MAVCRAFT_HOST_API` set. A registry plugin's program starts only if its
+plugin's folder, with `MAVCRAFT_PLUGIN_ID`, `MAVCRAFT_PLUGIN_VERSION`,
+`MAVCRAFT_HOST_API` and `MAVCRAFT_PLUGIN_DATA` set. `MAVCRAFT_PLUGIN_DATA` is
+the plugin's own data folder (readable by the user only): keep tokens, caches
+and state there, not in the plugin's folder, which an update replaces.
+Removing the plugin deletes it. A registry plugin's program starts only if its
 SHA-256 is still the one the registry signed. Its page shows its state, how
 often it was restarted and its log (its stderr, the last 200 lines); **Stop**
 holds it until **Start** (or the next start of MavCraft).
@@ -114,7 +117,7 @@ any order (match them by `id`).
 
 | Method | Params → result | Permission |
 | --- | --- | --- |
-| `hello` | `{}` → `{ api, app_version, plugin { id, name, version }, permissions, limits }` | none |
+| `hello` | `{}` → `{ api, revision, app_version, plugin { id, name, version }, permissions, limits, data_dir }` | none |
 | `vehicles` | `{}` → `[{ sysid, class, firmware, armed, sim, active, mode, lat, lon }]` | `telemetry.read` |
 | `telemetry.subscribe` | `{ fields }` → `{ fields }` (the ones kept); then a `telemetry` notification every 250 ms | `telemetry.read` |
 | `telemetry.unsubscribe` | `{}` → `null` | none |
@@ -122,13 +125,42 @@ any order (match them by `id`).
 | `storage.get` / `storage.set` | `{}` → its JSON / `{ value }` → `null` (256 KB) | `storage` |
 | `params.get` / `params.propose` | `{ names }` → `{ NAME: value }` / `{ values, note? }` → `{ id, changes }`: the same card as a UI plugin's | `params.propose` |
 | `mission.get` / `mission.propose` | `{}` → items / `{ items, note? }` → `{ id, items }`: the same card | `mission.propose` |
-| `flight.vehicles` / `flight.run` / `flight.job` / `flight.abort` | as the SDK's `flight.*` ([flying.md](flying.md)): `{ plan }` → `{ ok, job?, refused? }`, `{ id }` → job or `null`, `{ id }` → bool | `flight.command` |
+| `flight.vehicles` / `flight.run` / `flight.job` / `flight.abort` | as the SDK's `flight.*` ([flying.md](flying.md)): `{ plan }` → `{ ok, job?, refused? }`, `{ id }` → job or `null`, `{ id, reason? }` → bool (`reason` from revision 2: in the job's events and the audit log) | `flight.command` |
+| `flight.validate` (rev. 2) | `{ plan }` → `{ ok, refusals, needs_approval }`: what `flight.run` would say now, without running it | `flight.command` |
+| `flight.state` (rev. 2) | `{ vehicle }` (system id or the pilot's name for it) → its state now: mode, armed, flying, position, speeds, attitude, battery, GPS, home, link | `flight.command` |
+| `flight.params` (rev. 2) | `{ vehicle, names }` (at most 20) → `{ NAME: number \| null }`, read only | `flight.command` |
+| `flight.jobs` (rev. 2) | `{}` → its own recent jobs, newest first | `flight.command` |
+| `flight.recipes` (rev. 2) | `{}` → `[{ id, firmware, class, vtol, versions, intents }]`: the intents proven in simulation per firmware, frame and version | `flight.command` |
+| `settings.get` (rev. 2) | `{}` → `{ id: value }`: its `[[settings]]` as the pilot set them, defaults otherwise | none |
+| `status.set` (rev. 2) | `{ lines?, copy? }` → `null`: a read-only block on its page, below its state (see below); `{}` clears it | none |
 
 Telemetry fields: `lat`, `lon`, `alt_rel`, `alt_msl`, `has_position`,
 `heading`, `groundspeed`, `airspeed`, `climb`, `armed`, `mode`,
 `battery_voltage`, `battery_remaining`, `gps_fix`, `gps_sats`, for every
 vehicle. Notifications from MavCraft: `telemetry`, `job` (one of its own
-flight jobs changed) and `shutdown`.
+flight jobs changed), `settings` (revision 2: the pilot changed one of its
+settings; params are every value, as `settings.get` gives them) and
+`shutdown`.
+
+**Revisions.** `api` changes only when something breaks. Additions raise
+`revision` in `hello` (1 when it is missing): a program that needs revision 2
+checks it and says "update MavCraft" instead of failing on an unknown method.
+Revision 2 added `flight.validate`, `flight.state`, `flight.params`,
+`flight.jobs`, `flight.recipes`, `settings.get`, `status.set`, the `settings`
+notification, `flight.abort`'s `reason` and the data folder.
+
+**Settings.** A full-access plugin can have `[[settings]]` in plugin.toml,
+like a UI plugin ([sdk.md](sdk.md#settings)); its page shows them, the
+program reads them with `settings.get` and hears of changes through the
+`settings` notification.
+
+**The status block.** `status.set` puts up to 12 lines (each at most 200
+characters, plain text) and up to 4 copy buttons on the plugin's page:
+`{ "lines": ["Listening on 127.0.0.1:8749"], "copy": [{ "label": "Client
+config", "text": "..." }] }`. A copy button shows only its label (at most 40
+characters) and puts its `text` (at most 4 KB) on the clipboard, so it can
+hold a secret such as a token: MavCraft never shows or logs it. The block
+goes when the program stops.
 
 Errors: `-32700` parse, `-32600` invalid request, `-32601` unknown method,
 `-32602` bad params, `-32001` not permitted (no permission, or the pilot

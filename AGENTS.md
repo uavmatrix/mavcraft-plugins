@@ -3,6 +3,7 @@
 Guide for contributors and coding agents working on the MavCraft plugin registry.
 
 - `plugins/<id>/listing.json`: the store list (folder name = plugin id). `section`, `reviewed`, `source { repo, path, commit }`.
+- `plugins/com.uavmatrix.agent-mcp/source`: the official Agent MCP (full access, GPL, Rust): an MCP server on 127.0.0.1 whose every tool is one host API call (`flight.*`); moved out of MavCraft. Needs host API revision 2. `cargo test` there runs the program under a fake host (`tests/fake_host.rs`); build against a local MavCraft with an uncommitted `.cargo/config.toml` patch (see its README). Only maintainers change files under `plugins/`.
 - `examples/`: one example per plugin kind, all MIT, each with a README (what it shows, how to load it, what to try). `rain-watch` (ui; logic in `rain.js`, tested with `node --test`, MavCraft calls in `main.js`), `field-pack` (pack), `quick-commands` (ui: commands, service page, proposals), `simple-cockpit` (ui: replaces the Fly view), `orbit-here` (ui: `flight.command`), `line-sensor` (driver: Rust to WebAssembly, `driver.wasm` checked in), `native-hello` (full access: source and `build.sh` only, never binaries). Keep each in step with its twin in uavmatrix/mavcraft `plugins/` where there is one.
 - `templates/`: starter plugins (`hello-gadget`, `hello-pack`, `hello-command`). Keep them minimal and working.
 - `scripts/lib.mjs`: shared helpers (listings, fetching a source at its commit, program targets and runners).

@@ -32,6 +32,7 @@ Resolves once MavCraft has answered, with:
 | `config` | your gadget's settings | They changed somewhere else (another window, an imported layout). |
 | `command` | `{ id, at, vehicle }` | The pilot picked one of your `[[commands]]`. `at` is `{ lat, lon }` from a map's menu, `vehicle` the system id from a vehicle's menu, otherwise `null`. Goes to the service page if you have one, otherwise to your gadgets in the main window. |
 | `job` | a flight job | One of your flight jobs changed (`flight.command`, see [flying.md](flying.md)). |
+| `settings` | `{ id: value }` | The pilot changed one of your `[[settings]]` on your plugin's page (see [Settings](#settings)). |
 
 `on` returns a function that removes the listener.
 
@@ -107,6 +108,44 @@ One object per plugin, shared by all its gadgets, kept until the plugin is remov
 - `mavcraft.gadget.setConfig(value)` saves them (JSON, up to 8 KB).
 
 Settings belong to one gadget on the map and are saved with the pilot's layout, so two copies of your gadget can be set up differently. Use `storage` for data shared by the whole plugin.
+
+## Settings
+
+Values the pilot sets on your plugin's page, declared in `plugin.toml`. MavCraft draws the form, checks each value against the declaration and keeps it; you read them, no permission needed.
+
+```toml
+[[settings]]
+id = "refresh"                 # lower case, digits and -; the key you read
+kind = "number"                # toggle, number, text, choice
+name = "Refresh every"         # 1 to 60 characters
+help = "How often to fetch."   # optional, at most 200 characters
+default = 30                   # optional: off, min or 0, "" and the first choice
+min = 10                       # number: optional range
+max = 600
+integer = true                 # number: whole numbers only
+unit = "s"                     # number: optional, shown after the field
+
+[[settings]]
+id = "mode"
+kind = "choice"
+name = "Mode"
+choices = [{ id = "fast", name = "Fast" }, { id = "safe", name = "Careful" }]
+
+[[settings]]
+id = "callsign"
+kind = "text"
+name = "Call sign"
+max_len = 40                   # text: default 200, at most 1000; one line
+
+[i18n.nb]
+settings = { refresh = "Oppdater hvert", mode = "Modus", "mode.safe" = "Forsiktig" }
+settings_help = { refresh = "Hvor ofte den henter." }
+```
+
+- `mavcraft.settings.get()` resolves with `{ id: value }`: the pilot's values, defaults for the rest.
+- `mavcraft.on("settings", values => ...)` follows changes.
+
+At most 32 settings, 16 choices each. UI and full-access plugins can have them. A setting is shown on the page and kept in a plain file, so never use one for a secret. `[[adds]]` and `[[commands]]` can link to them with `open = "settings"`. Needs a MavCraft with host API revision 2.
 
 ## Service page (`service`)
 

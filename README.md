@@ -12,7 +12,7 @@ Plugins add gadgets, themes, map data, commands, device drivers, tools and new b
 
 | | |
 | --- | --- |
-| [`plugins/`](plugins) | The store list. One folder per plugin, with a `listing.json` that points at the plugin's source code, pinned to a commit. |
+| [`plugins/`](plugins) | The store list. One folder per plugin, with a `listing.json` that points at the plugin's source code, pinned to a commit. An official plugin by UAVmatrix may keep its source next to its listing (`plugins/<id>/source`). |
 | [`examples/`](examples) | Complete example plugins by UAVmatrix, one for each kind (see below). Read them to see how a plugin is built. |
 | [`templates/`](templates) | The smallest working plugins: [a gadget](templates/hello-gadget), [a pack](templates/hello-pack), [a command](templates/hello-command). Copy one to start your own. |
 | [`docs/`](docs) | [Developer guide](docs/developing.md), [SDK reference](docs/sdk.md), [packs](docs/packs.md), [flying plugins](docs/flying.md), [drivers](docs/drivers.md), [full-access plugins](docs/full-access.md), [listing and review](docs/publishing.md). |
@@ -29,7 +29,7 @@ Plugin code lives in each author's own repository. This repository holds only th
 | **UI plugin** | A small web page in a sandbox: gadgets, commands in Ctrl+K and the map and vehicle menus, a service page with no window, parameter and mission proposals, a view that stands in for a built-in one. | [rain-watch](examples/rain-watch), [quick-commands](examples/quick-commands), [simple-cockpit](examples/simple-cockpit) |
 | **Flying plugin** | A UI plugin with `flight.command`: sends typed plans through MavCraft's command gate. Simulators only for now. | [orbit-here](examples/orbit-here) |
 | **Driver** | WebAssembly that reads one device on the port the pilot assigns and publishes values. | [line-sensor](examples/line-sensor) |
-| **Full-access plugin** | Its own program, with the user's full rights on the computer. Open source, built by the registry, always reviewed. | [native-hello](examples/native-hello) |
+| **Full-access plugin** | Its own program, with the user's full rights on the computer. Open source, built by the registry, always reviewed. | [native-hello](examples/native-hello), [Agent MCP](plugins/com.uavmatrix.agent-mcp/source) (official) |
 
 ## Using plugins in MavCraft
 

@@ -1,10 +1,14 @@
 # Flying plugins
 
 A UI plugin with the `flight.command` permission may fly the drone, but only
-the way MavCraft's Agent MCP does: it submits a typed plan to MavCraft's
-**command gate** and **supervisor**. There is no raw MAVLink, no mode string
+one way: it submits a typed plan to MavCraft's **command gate** and
+**supervisor**. There is no raw MAVLink, no mode string
 and no other way to a vehicle. A full-access program uses the same calls over
-its host API ([full-access.md](full-access.md#the-protocol)).
+its host API ([full-access.md](full-access.md#the-protocol)), with a few
+read-only calls more (`flight.validate`, `flight.state`, `flight.params`,
+`flight.jobs`, `flight.recipes`). The official
+[Agent MCP](../plugins/com.uavmatrix.agent-mcp/source) is such a program: it
+serves MCP to AI agents and passes every request on as these calls.
 
 > **Simulators only.** In this version every real drone is refused, whatever
 > the pilot grants. A plugin loaded from a folder (unverified) may only ever
@@ -63,7 +67,9 @@ on (not blocked, not under All plugins off, not in safe start), the pilot
 agreed to `flight.command`, and the plugin's grant for each drone. Then the
 gate checks each step against the drone's firmware, frame and version, a
 recipe proven in SITL, its state (link, position, flying or not, battery) and
-the limits the pilot set under Agent control. One drone is in at most one
+the limits the pilot set under **App › Plugins › Limits for flying plugins**
+(one set for every flying plugin, the Agent MCP included; a plan's own
+envelope can only tighten them). One drone is in at most one
 job, whoever asked. The supervisor watches every job and steps down hold,
 return, land when a limit breaks. A mode change, the sticks or Return from
 the pilot takes over: the job lets go of that drone.
