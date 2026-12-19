@@ -1,0 +1,16 @@
+/* Night field: a style sheet for the whole app, on top of the theme's
+   colours. Prefer the colour variables so the pilot's settings still apply.
+   Not allowed here: @import, remote url(), backslash escapes, and the
+   safety layer (it always stays on top). */
+body {
+  letter-spacing: 0.01em;
+}
+
+button {
+  border-radius: 2px !important;
+}
+
+nav {
+  background: #1a0008 !important;
+  border-right: 1px solid var(--line);
+}

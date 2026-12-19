@@ -1,0 +1,44 @@
+# Quick commands: an example UI plugin with commands and a service page.
+# Its commands show in Ctrl+K, on every map's right-click menu and in a
+# vehicle's menu. A service page (no window) runs while the plugin is on and
+# answers them with proposals the pilot reviews; nothing is sent by itself.
+id = "com.uavmatrix.example-quick-commands"
+name = "Quick commands (example)"
+version = "0.1.0"
+api = 1
+kind = "ui"
+author = "UAVmatrix"
+license = "MIT"
+description = "Example UI plugin: commands in Ctrl+K and the map and vehicle menus, answered by a service page that proposes a higher return altitude or a small survey box for the pilot to review."
+category = "tools"
+source = "https://github.com/uavmatrix/mavcraft-plugins/tree/main/examples/quick-commands"
+entry = "index.html"
+service = "service.html"
+permissions = ["service", "notify", "params.propose", "mission.propose"]
+
+[[commands]]
+id = "return-higher"
+name = "Propose a higher return altitude"
+places = ["palette", "vehicle"]
+keywords = "rtl return altitude height trees"
+
+[[commands]]
+id = "box-here"
+name = "Propose a survey box here"
+places = ["map"]
+keywords = "mission plan survey square"
+
+[[commands]]
+id = "where"
+name = "Say where this is"
+places = ["palette", "map", "vehicle"]
+keywords = "position coordinates pin"
+
+[[commands]]
+id = "map-settings"
+name = "Open map settings"
+open = "drawer:map"
+
+[i18n.nb]
+name = "Hurtigkommandoer (eksempel)"
+commands = { return-higher = "Foreslå høyere returhøyde", box-here = "Foreslå en kartleggingsrute her", where = "Si hvor dette er", map-settings = "Åpne kartinnstillinger" }

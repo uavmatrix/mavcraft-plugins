@@ -1,0 +1,20 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Flying field", "stroke": "#22d3ee", "fill": "#22d3ee", "fill-opacity": 0.2 },
+      "geometry": { "type": "Polygon", "coordinates": [[[10.746, 59.914], [10.756, 59.914], [10.756, 59.909], [10.746, 59.909], [10.746, 59.914]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Do not cross: road", "stroke": "#ef4444", "stroke-width": 3 },
+      "geometry": { "type": "LineString", "coordinates": [[10.744, 59.915], [10.758, 59.915]] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "name": "Pilot box", "marker-color": "#facc15" },
+      "geometry": { "type": "Point", "coordinates": [10.7505, 59.9112] }
+    }
+  ]
+}
