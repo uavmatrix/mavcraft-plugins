@@ -1,0 +1,22 @@
+# A command in Ctrl+K and the map menu, answered by a service page (a page
+# with no window that runs while the plugin is on). Copy this folder, then
+# change at least id, name, author and source. Every key: docs/developing.md.
+id = "com.example.hello-command"  # reverse domain you own, lower case; never change it once listed
+name = "Hello command"
+version = "0.1.0"
+api = 1
+kind = "ui"
+author = "Your name"
+license = "MIT"
+description = "Says where you clicked on the map. A starting point for a plugin with commands."
+category = "tools"
+source = "https://github.com/you/hello-command"
+entry = "index.html"
+service = "service.html"
+permissions = ["service", "notify"]
+
+[[commands]]
+id = "where"
+name = "Say where this is"
+places = ["palette", "map"]       # palette (Ctrl+K), map, vehicle
+keywords = "position coordinates"

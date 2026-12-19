@@ -1,0 +1,63 @@
+# Field pack: an example pack (kind = "pack"). Data only: nothing of its own
+# runs in MavCraft. It shows every kind of content a pack can carry.
+id = "com.uavmatrix.example-field-pack"
+name = "Field pack (example)"
+version = "0.1.0"
+api = 1
+kind = "pack"
+author = "UAVmatrix"
+license = "MIT"
+description = "Example pack: a night theme with its own style sheet, a big-number HUD, flying-field zones, a sea chart overlay, field checks for preflight and a Lua script for the drone."
+category = "themes"
+source = "https://github.com/uavmatrix/mavcraft-plugins/tree/main/examples/field-pack"
+# net: map tiles from the hosts in [net] only. vehicle.scripts: offer the Lua
+# script. A pack may ask for nothing else.
+permissions = ["net", "vehicle.scripts"]
+
+[net]
+domains = ["tiles.openseamap.org"]
+
+[[themes]]
+id = "night-field"
+name = "Night field"
+base = "dark"
+colors = { primary = "#e11d48", bg = "#050505", panel = "#0d0d10", raised = "#16161b", line = "#2a2a33" }
+css = "themes/night-field.css"
+
+[[hud_layouts]]
+id = "big-numbers"
+name = "Big numbers"
+file = "hud/big-numbers.json"
+
+[[map_layers]]
+id = "field-zones"
+name = "Field zones"
+file = "layers/field-zones.geojson"
+opacity = 0.9
+on = true
+
+[[map_layers]]
+id = "sea-marks"
+name = "Sea marks (OpenSeaMap)"
+tiles = "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png"
+attribution = "© OpenSeaMap contributors"
+max_zoom = 18
+on = false
+
+[[checklists]]
+id = "field-checks"
+name = "Field checks"
+profiles = ["copter", "plane"]
+items = ["Wind sock checked", "Spotter briefed", "Landing area clear"]
+
+[[scripts]]
+id = "battery-report"
+name = "Battery report"
+file = "scripts/battery_report.lua"
+description = "Sends the battery voltage to the ground station every 30 seconds."
+vehicles = ["copter", "plane"]
+
+[i18n.nb]
+name = "Feltpakke (eksempel)"
+contents = { night-field = "Natt på feltet", big-numbers = "Store tall", field-zones = "Feltsoner", field-checks = "Feltsjekk", battery-report = "Batterirapport" }
+checklists = { field-checks = ["Vindpølse sjekket", "Observatør orientert", "Landingsområdet er klart"] }

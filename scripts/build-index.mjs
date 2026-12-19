@@ -1,100 +1,145 @@
 #!/usr/bin/env node
 // Build every listed plugin from its source and write the registry list.
 //
-//   node scripts/build-index.mjs --out dist [--only <id>...] [--base-url URL] [--previous index.json]
+//   node scripts/build-index.mjs --out dist [--only <id>...] [--base-url URL]
+//        [--previous index.json] [--programs DIR] [--publish]
 //
 // For each plugins/<id>/listing.json: get the source at its pinned commit
 // (or this repository's own checkout for "repo": "self"), check it with
 // `mavcraft-plugin check`, pack it with `mavcraft-plugin pack` (reproducible
-// zip), and add it to dist/index.json with its download URL, size and
-// SHA-256. Packages go to dist/<id>-<version>.mcplugin. Signing is a separate
+// zip), and add it to dist/index.json with its download URL, size, SHA-256
+// and the SHA-256 of every file in it (`files`, so the signature covers each
+// file). Packages go to dist/<id>-<version>.mcplugin. Signing is a separate
 // step (publish.yml), so this runs the same on pull requests and on main.
+//
 // With --previous (the list published now), a plugin whose version and
-// package are unchanged keeps its published date and commit.
+// package are unchanged keeps its published date and commit. A full-access
+// plugin already published at its version is kept as it is, without a
+// rebuild: its programs can't be rebuilt to the same bytes.
+//
+// Full-access plugins (kind = "native" with [native] program): their
+// programs come from --programs DIR (DIR/<id>/<path>, built from source by
+// build-native.mjs); the author's commit may not hold them. Their code must
+// be open source. With --publish, one that a maintainer hasn't reviewed is
+// left out of the list (MavCraft would refuse to install it).
 //
 // Needs the mavcraft-plugin CLI on PATH, or MAVCRAFT_PLUGIN=/path/to/it.
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {
+  CLOSED_LICENCES,
+  ID,
+  MAX_PACKAGE,
+  arg,
+  args_all,
+  cli,
+  listingIds,
+  nativePrograms,
+  readListing,
+  readPrevious,
+  root,
+  run,
+  sourceDir,
+} from "./lib.mjs";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const args = process.argv.slice(2);
-const opt = (name, dflt) => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : dflt;
-};
-const only = args.flatMap((a, i) => (args[i - 1] === "--only" ? [a] : []));
-const out = path.resolve(opt("--out", "dist"));
+const only = args_all(args, "--only");
+const out = path.resolve(arg(args, "--out", "dist"));
 const registry = process.env.GITHUB_REPOSITORY || "uavmatrix/mavcraft-plugins";
-const baseUrl = opt("--base-url", `https://github.com/${registry}/releases/download`);
-const cli = process.env.MAVCRAFT_PLUGIN || "mavcraft-plugin";
-const ID = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
-const SHA = /^[0-9a-f]{40}$/;
-const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const baseUrl = arg(args, "--base-url", `https://github.com/${registry}/releases/download`);
+const programsDir = arg(args, "--programs", null);
+const publish = args.includes("--publish");
+const previous = readPrevious(arg(args, "--previous", null));
 
-function run(cmd, argv, cwd) {
-  return execFileSync(cmd, argv, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
-}
-
-function sourceDir(id, src) {
-  if (!src || typeof src.path !== "string") throw new Error(`${id}: listing.json needs source.path`);
-  const rel = src.path.replace(/^\/+/, "");
-  if (rel.split("/").some((p) => p === ".." || p === "")) throw new Error(`${id}: bad source.path`);
-  if (src.repo === "self") {
-    if (src.commit !== "self") throw new Error(`${id}: a plugin in this repository uses "commit": "self"`);
-    return path.join(root, rel);
+/** Copy the registry-built programs into a full-access plugin's source. */
+function addPrograms(id, dir, programs) {
+  for (const [target, rel] of Object.entries(programs)) {
+    const dest = path.join(dir, rel);
+    if (fs.existsSync(dest))
+      throw new Error(`${id}: ${rel} is in the repository; programs are built by the registry from source, never committed`);
+    const built = programsDir && path.join(programsDir, id, rel);
+    if (!built || !fs.existsSync(built))
+      throw new Error(`${id}: no program built for ${target} (run scripts/build-native.mjs, then pass --programs)`);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(built, dest);
+    fs.chmodSync(dest, 0o755);
   }
-  if (!REPO.test(src.repo || "")) throw new Error(`${id}: source.repo must be owner/name on GitHub`);
-  if (!SHA.test(src.commit || "")) throw new Error(`${id}: source.commit must be a full 40-character commit SHA`);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcplugin-src-"));
-  run("git", ["init", "-q"], dir);
-  run("git", ["fetch", "-q", "--depth", "1", `https://github.com/${src.repo}`, src.commit], dir);
-  run("git", ["checkout", "-q", "FETCH_HEAD"], dir);
-  return path.join(dir, rel);
 }
-
-const previousFile = opt("--previous", null);
-const previous = new Map(
-  (previousFile && fs.existsSync(previousFile) ? JSON.parse(fs.readFileSync(previousFile, "utf8")).plugins ?? [] : []).map((p) => [
-    `${p.manifest?.id}@${p.manifest?.version}`,
-    p,
-  ]),
-);
 
 fs.mkdirSync(out, { recursive: true });
-const ids = fs
-  .readdirSync(path.join(root, "plugins"))
-  .filter((d) => fs.existsSync(path.join(root, "plugins", d, "listing.json")))
-  .sort();
 const plugins = [];
 const problems = [];
-for (const id of ids) {
+for (const id of listingIds()) {
   if (only.length && !only.includes(id)) continue;
   try {
     if (!ID.test(id)) throw new Error(`folder name ${id} is not a plugin id`);
-    const listing = JSON.parse(fs.readFileSync(path.join(root, "plugins", id, "listing.json"), "utf8"));
+    const listing = readListing(id);
     if (!["official", "community"].includes(listing.section)) throw new Error(`${id}: section must be "official" or "community"`);
     if (listing.section === "official" && listing.source?.repo !== "self" && !String(listing.source?.repo).startsWith("uavmatrix/"))
       throw new Error(`${id}: only UAVmatrix's own plugins are "official"`);
-    const dir = sourceDir(id, listing.source);
+    const self = listing.source?.repo === "self";
+    let dir = sourceDir(id, listing.source);
+    const programs = nativePrograms(dir);
+    // A full-access plugin in this repository is packed from a copy, so the
+    // built programs never land in the working tree. Build output and
+    // programs already there are left out (Git ignores them anyway).
+    if (programs && self) {
+      const copy = fs.mkdtempSync(path.join(os.tmpdir(), "mcplugin-self-"));
+      const skip = new Set(["target", "node_modules"].map((d) => path.join(dir, d)));
+      for (const rel of Object.values(programs)) skip.add(path.join(dir, rel));
+      fs.cpSync(dir, copy, { recursive: true, filter: (src) => !skip.has(src) });
+      dir = copy;
+    }
+
+    if (programs) {
+      const version = fs.readFileSync(path.join(dir, "plugin.toml"), "utf8").match(/^\s*version\s*=\s*"([^"]+)"/m)?.[1];
+      const before = previous.get(`${id}@${version}`);
+      if (before) {
+        if (!self && before.commit !== listing.source.commit)
+          throw new Error(`${id}: ${version} is already published from another commit; raise version in plugin.toml`);
+        if (publish && !listing.reviewed) {
+          console.warn(`skip ${id} ${version}: full-access plugins are listed only once a maintainer has reviewed them`);
+          continue;
+        }
+        plugins.push({ ...before, section: listing.section, reviewed: !!listing.reviewed });
+        console.log(`same ${id} ${version}  (full access, already published)`);
+        continue;
+      }
+      addPrograms(id, dir, programs);
+    }
+
     const manifest = JSON.parse(run(cli, ["manifest", dir]));
     if (manifest.id !== id) throw new Error(`${id}: plugin.toml says id = "${manifest.id}"`);
+    const fullAccess = manifest.permissions.includes("system.full");
+    if (fullAccess) {
+      if (!programs) throw new Error(`${id}: couldn't read [native] program from plugin.toml`);
+      if (!manifest.source) throw new Error(`${id}: a full-access plugin must give source`);
+      if (CLOSED_LICENCES.test(manifest.license)) throw new Error(`${id}: a full-access plugin must be open source (license = "${manifest.license}")`);
+      if (publish && !listing.reviewed) {
+        console.warn(`skip ${id} ${manifest.version}: full-access plugins are listed only once a maintainer has reviewed them`);
+        continue;
+      }
+    }
     const file = `${id}-${manifest.version}.mcplugin`;
     const [sha256, size] = run(cli, ["pack", dir, path.join(out, file)]).split(/\s+/);
-    if (Number(size) > 25 * 1024 * 1024) throw new Error(`${id}: package is larger than 25 MB`);
+    const max = manifest.kind === "native" ? MAX_PACKAGE.native : MAX_PACKAGE.other;
+    if (Number(size) > max) throw new Error(`${id}: package is larger than ${max >> 20} MB`);
+    const files = JSON.parse(fs.readFileSync(path.join(out, `${file}.files.json`), "utf8"));
+    if (fullAccess && !Object.keys(files).length) throw new Error(`${id}: no file list`);
     const before = previous.get(`${id}@${manifest.version}`);
     const same = before && before.package?.sha256 === sha256;
-    const commit = same ? before.commit : listing.source.repo === "self" ? process.env.GITHUB_SHA || null : listing.source.commit;
+    const commit = same ? before.commit : self ? process.env.GITHUB_SHA || null : listing.source.commit;
     plugins.push({
       section: listing.section,
       reviewed: !!listing.reviewed,
       manifest,
-      package: { url: `${baseUrl}/${id}-v${manifest.version}/${file}`, sha256, size: Number(size) },
+      package: { url: `${baseUrl}/${id}-v${manifest.version}/${file}`, sha256, size: Number(size), files },
       commit,
       published: same ? before.published : new Date().toISOString(),
     });
-    console.log(`ok   ${id} ${manifest.version}  ${manifest.permissions.join(", ") || "no permissions"}  ${size} bytes`);
+    const kind = fullAccess ? "full access" : manifest.kind;
+    console.log(`ok   ${id} ${manifest.version}  ${kind}  ${manifest.permissions.join(", ") || "no permissions"}  ${size} bytes`);
   } catch (e) {
     problems.push(String(e.message || e));
     console.error(`FAIL ${id}: ${e.message || e}`);

@@ -6,12 +6,17 @@
 //   community listings with "reviewed": false, and may not touch
 //   blocked.json, scripts, workflows or "official" listings.
 //
+// With BASE set it also writes the listings the pull request changes to
+// $GITHUB_OUTPUT (`changed` and `deleted`, space separated, and `only_listings`
+// = true when it changes nothing else), for scripts/review.mjs.
+//
 //   BASE=<base sha> MAINTAINER=true|false node scripts/check-pr.mjs
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ID = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const SHA = /^[0-9a-f]{40}$/;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -50,6 +55,16 @@ for (const id of ids) {
 
 const base = process.env.BASE;
 const maintainer = process.env.MAINTAINER === "true";
+if (base) {
+  const files = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
+  const listed = files.map((f) => f.match(/^plugins\/([^/]+)\/listing\.json$/)?.[1]).filter(Boolean);
+  const changedIds = listed.filter((id) => now[id]);
+  const deletedIds = listed.filter((id) => !now[id]);
+  const onlyListings = files.length > 0 && files.length === listed.length;
+  console.log(`listings changed: ${changedIds.join(" ") || "none"}; removed: ${deletedIds.join(" ") || "none"}`);
+  if (process.env.GITHUB_OUTPUT)
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changedIds.join(" ")}\ndeleted=${deletedIds.join(" ")}\nonly_listings=${onlyListings}\n`);
+}
 if (base && !maintainer) {
   const changed = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
   for (const f of changed) {

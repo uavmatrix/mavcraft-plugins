@@ -1,0 +1,32 @@
+# Simple cockpit: an example UI plugin that can stand in for the Fly view.
+# Its gadget works as a normal gadget too. With ui.replace and [[replaces]],
+# the pilot can choose "Use instead of Fly" on the plugin's page; MavCraft
+# then shows the gadget full size, with a bar to go back and its protected
+# safety layer on top.
+id = "com.uavmatrix.example-simple-cockpit"
+name = "Simple cockpit (example)"
+version = "0.1.0"
+api = 1
+kind = "ui"
+author = "UAVmatrix"
+license = "MIT"
+description = "Example UI plugin: a big-number cockpit with height, speed, battery and mode that the pilot can use instead of the Fly view."
+category = "tools"
+source = "https://github.com/uavmatrix/mavcraft-plugins/tree/main/examples/simple-cockpit"
+entry = "index.html"
+permissions = ["telemetry.read", "gadget", "ui.replace"]
+
+[[gadgets]]
+id = "cockpit"
+name = "Simple cockpit"
+width = 320
+height = 200
+
+[[replaces]]
+view = "fly"
+gadget = "cockpit"
+name = "Simple cockpit"
+
+[i18n.nb]
+name = "Enkel cockpit (eksempel)"
+gadgets = { cockpit = "Enkel cockpit" }

@@ -20,11 +20,19 @@ for (const p of index.plugins) {
   const tag = `${id}-v${version}`;
   const file = path.basename(new URL(p.package.url).pathname);
   const local = path.join(dist, file);
+  // A full-access plugin already published is kept in the list without a
+  // rebuild, so there is no local file: its release must already have it.
+  const built = fs.existsSync(local);
   let exists = true;
   try {
     gh("release", "view", tag);
   } catch {
     exists = false;
+  }
+  if (!exists && !built) {
+    console.error(`FAIL ${tag}: not built and not published`);
+    failed++;
+    continue;
   }
   if (!exists) {
     gh("release", "create", tag, local, "--title", `${name} ${version}`, "--notes", `${id} ${version}\nSHA-256 ${p.package.sha256}`, "--latest=false");
@@ -35,6 +43,11 @@ for (const p of index.plugins) {
   try {
     gh("release", "download", tag, "--pattern", file, "--dir", tmp);
   } catch {
+    if (!built) {
+      console.error(`FAIL ${tag}: not built and its release has no package`);
+      failed++;
+      continue;
+    }
     gh("release", "upload", tag, local);
     console.log(`add  ${tag}`);
     continue;

@@ -1,0 +1,10 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "name": "Home field", "stroke": "#22c55e", "fill": "#22c55e", "fill-opacity": 0.15 },
+      "geometry": { "type": "Polygon", "coordinates": [[[10.746, 59.914], [10.756, 59.914], [10.756, 59.909], [10.746, 59.909], [10.746, 59.914]]] }
+    }
+  ]
+}

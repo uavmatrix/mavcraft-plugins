@@ -1,7 +1,10 @@
 # Checks a pull request: every listed plugin is fetched at its pinned commit,
 # validated and packed exactly as publish.yml will do it, and the pull request
-# rules in scripts/check-pr.mjs hold. Nothing is signed or published here, and
-# no secrets are available (pull_request, never pull_request_target).
+# rules in scripts/check-pr.mjs hold. Full-access plugins' programs are built
+# from source, one plugin and one kind of computer per job. Nothing is signed
+# or published here, and no secrets are available (pull_request, never
+# pull_request_target). The Review step says whether the pull request can
+# merge by itself (a pack) or needs a maintainer; automerge.yml acts on it.
 name: Check
 
 on:
@@ -16,7 +19,60 @@ env:
   MAVCRAFT_REF: main
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Full-access programs to build
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output published.json || echo '{"plugins":[]}' > published.json
+          echo "matrix=$(node scripts/build-native.mjs --plan --previous published.json)" >> "$GITHUB_OUTPUT"
+
+  native:
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+      - name: Build ${{ matrix.id }} for ${{ matrix.targets }}
+        shell: bash
+        env:
+          ID: ${{ matrix.id }}
+          TARGETS: ${{ matrix.targets }}
+        run: node scripts/build-native.mjs --only "$ID" --target "$TARGETS" --out programs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs-${{ matrix.id }}-${{ matrix.runner }}
+          path: programs/
+          retention-days: 3
+
   check:
+    needs: [plan, native]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.native.result == 'success' || needs.native.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,26 +83,83 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The tool is cached per MavCraft commit, so a newer main is never
+      # checked with an older tool.
+      - name: MavCraft commit
+        id: mavcraft
+        run: |
+          sha=$(git ls-remote https://github.com/uavmatrix/mavcraft "refs/heads/$MAVCRAFT_REF" | cut -f1)
+          test -n "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/mavcraft-plugin
-          key: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-${{ github.run_id }}
-          restore-keys: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-
+          key: mavcraft-plugin-${{ steps.mavcraft.outputs.sha }}
       - name: Install mavcraft-plugin
         run: |
-          command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --branch "$MAVCRAFT_REF" mavcraft-plugins --bin mavcraft-plugin
+          command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --rev "${{ steps.mavcraft.outputs.sha }}" mavcraft-plugins --bin mavcraft-plugin
+      - name: Who opened the pull request
+        id: who
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOGIN: ${{ github.event.pull_request.user.login }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+        # People with write access to this repository are maintainers. The
+        # event's author_association says CONTRIBUTOR for an organisation
+        # member whose membership is private, so ask for the permission.
+        run: |
+          perm=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$LOGIN/permission" --jq .permission 2>/dev/null || echo none)
+          case "$perm:$ASSOCIATION" in
+            admin:*|maintain:*|write:*|*:OWNER|*:MEMBER|*:COLLABORATOR) echo "maintainer=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "maintainer=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+          echo "$LOGIN: $perm ($ASSOCIATION)"
       - name: Listings and pull request rules
+        id: rules
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          # Owners, members and collaborators may change official listings, scripts and workflows.
-          MAINTAINER: ${{ contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }}
+          # Maintainers may change official listings, scripts and workflows.
+          MAINTAINER: ${{ steps.who.outputs.maintainer == 'true' }}
         run: node scripts/check-pr.mjs
       - name: Example plugin tests
         run: node --test examples/*/*.test.js
+      - name: Agent MCP tests
+        run: |
+          cargo test --manifest-path plugins/com.uavmatrix.agent-mcp/source/Cargo.toml
+          cargo clippy --manifest-path plugins/com.uavmatrix.agent-mcp/source/Cargo.toml --all-targets -- -D warnings
       - name: Template and examples are valid plugins
         run: |
-          for d in templates/*/ examples/*/; do mavcraft-plugin check "$d"; done
+          for d in templates/*/ examples/*/; do
+            if grep -q '^\[native\]' "$d/plugin.toml"; then
+              echo "skip $d: a full-access plugin's programs are built by the registry, not committed"
+              continue
+            fi
+            mavcraft-plugin check "$d"
+          done
+      - name: Built programs
+        if: needs.native.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: programs-*
+          path: programs
+          merge-multiple: true
       - name: Build every listed plugin
-        run: node scripts/build-index.mjs --out dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output published.json || echo '{"plugins":[]}' > published.json
+          node scripts/build-index.mjs --out dist --previous published.json --programs programs
+      - name: Review
+        if: github.event_name == 'pull_request'
+        env:
+          CHANGED: ${{ steps.rules.outputs.changed }}
+          DELETED: ${{ steps.rules.outputs.deleted }}
+        run: |
+          set -f
+          args=()
+          for id in $CHANGED; do args+=(--changed "$id"); done
+          for id in $DELETED; do args+=(--deleted "$id"); done
+          node scripts/review.mjs --index dist/index.json --previous published.json "${args[@]}"
       - name: Show the list
         run: cat dist/index.json

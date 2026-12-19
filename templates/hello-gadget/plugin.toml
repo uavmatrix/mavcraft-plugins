@@ -14,6 +14,8 @@ source = "https://github.com/you/hello-gadget"
 icon = "icon.svg"
 entry = "index.html"
 # Ask only for what you use. Each one is shown to the pilot before installing.
+# Others: notify, storage, net, service, params.propose, mission.propose,
+# ui.replace, flight.command. See docs/developing.md#permissions.
 permissions = ["telemetry.read", "gadget"]
 
 [[gadgets]]

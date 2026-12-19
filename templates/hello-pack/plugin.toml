@@ -1,0 +1,35 @@
+# The smallest working pack: data only, nothing of its own runs. Copy this
+# folder, then change at least id, name, author and source. Keep what you
+# need of the sections below (a pack needs at least one). Every key:
+# docs/packs.md.
+id = "com.example.hello-pack"     # reverse domain you own, lower case; never change it once listed
+name = "Hello pack"
+version = "0.1.0"                 # raise it for every release
+api = 1
+kind = "pack"
+author = "Your name"
+license = "MIT"
+description = "A green theme, a map layer and two preflight checks. A starting point for your own pack."
+category = "themes"
+source = "https://github.com/you/hello-pack"
+# A pack can ask for "net" (map tiles from the hosts in [net]) and
+# "vehicle.scripts" (Lua scripts for the drone), and nothing else.
+permissions = []
+
+[[themes]]
+id = "forest"
+name = "Forest"
+base = "dark"
+colors = { primary = "#22c55e", bg = "#07120b", panel = "#0d1d12" }
+
+[[map_layers]]
+id = "home-field"
+name = "Home field"
+file = "layers/home-field.geojson"
+on = true
+
+[[checklists]]
+id = "field"
+name = "Field checks"
+profiles = []                     # copter plane vtol rover; empty = all
+items = ["Wind checked", "Area clear of people"]
