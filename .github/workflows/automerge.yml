@@ -1,0 +1,107 @@
+# Merges a pull request that only adds or updates a pack, once Check is green
+# on its newest commit. Everything else waits for a maintainer (see
+# scripts/review.mjs and docs/publishing.md#review).
+#
+# Runs on workflow_run, in this repository's own context: it checks out
+# main, never the pull request's code. From the pull request it reads only
+# its one listing.json, as data. It then builds that plugin the way Publish
+# does (fetching and packing, nothing of the plugin runs) and asks
+# scripts/review.mjs. The merge uses --match-head-commit, so a commit pushed
+# after Check ran is never merged unchecked.
+#
+# Needs: Settings › Actions › "Allow GitHub Actions to create and approve
+# pull requests", and branch rules that let this workflow merge when its
+# checks pass.
+name: Auto-merge packs
+
+on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+
+permissions:
+  contents: read
+
+env:
+  MAVCRAFT_REF: main
+
+jobs:
+  merge:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          # workflow_run lists no pull requests for forks, so find it by its head commit.
+          n=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --search "$HEAD_SHA" --json number,headRefOid \
+            --jq "map(select(.headRefOid == \"$HEAD_SHA\")) | .[0].number // empty")
+          if [ -z "$n" ]; then echo "no open pull request at $HEAD_SHA"; exit 0; fi
+          files=$(gh pr view "$n" --repo "$GITHUB_REPOSITORY" --json files --jq '.files[].path')
+          count=$(printf '%s\n' "$files" | grep -c . || true)
+          id=$(printf '%s\n' "$files" | sed -n 's#^plugins/\([a-z0-9.-]*\)/listing\.json$#\1#p')
+          if [ "$count" != 1 ] || [ -z "$id" ]; then
+            echo "#$n changes more than one listing: a maintainer merges it"; exit 0
+          fi
+          git fetch -q origin "pull/$n/head"
+          if [ "$(git rev-parse FETCH_HEAD)" != "$HEAD_SHA" ]; then echo "#$n has newer commits; Check runs again"; exit 0; fi
+          if ! git show "$HEAD_SHA:plugins/$id/listing.json" > /tmp/listing.json; then
+            echo "#$n removes $id: a maintainer merges it"; exit 0
+          fi
+          mkdir -p "plugins/$id"
+          cp /tmp/listing.json "plugins/$id/listing.json"
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: steps.pr.outputs.id
+        with:
+          path: ~/.cargo/bin/mavcraft-plugin
+          key: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-${{ github.run_id }}
+          restore-keys: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-
+      - name: Install mavcraft-plugin
+        if: steps.pr.outputs.id
+        run: |
+          command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --branch "$MAVCRAFT_REF" mavcraft-plugins --bin mavcraft-plugin
+      - name: Review
+        id: review
+        if: steps.pr.outputs.id
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.pr.outputs.id }}
+        run: |
+          set -euo pipefail
+          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output published.json || echo '{"plugins":[]}' > published.json
+          # A full-access plugin fails here (no programs built): it needs a maintainer anyway.
+          if ! node scripts/build-index.mjs --out dist --only "$ID" --previous published.json; then
+            echo "auto=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          node scripts/review.mjs --index dist/index.json --previous published.json --changed "$ID"
+          echo "auto=$(node -p 'require("./dist/review.json").auto')" >> "$GITHUB_OUTPUT"
+      - name: Merge
+        if: steps.review.outputs.auto == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          gh pr comment "$N" --repo "$GITHUB_REPOSITORY" --body "A pack, and Check is green: merging. It shows in MavCraft within the hour."
+          gh pr merge "$N" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA"
+          gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"

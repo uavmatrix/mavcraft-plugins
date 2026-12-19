@@ -4,6 +4,11 @@
 # https://github.com/uavmatrix/mavcraft-plugins/releases/download/index/index.json
 # and refuses it unless index.json.sig verifies with a key it ships.
 #
+# Full-access plugins' programs are built from source first, in jobs of their
+# own with a read-only token and no secrets (one plugin and one kind of
+# computer per job); the publish job only packs what they built. Every
+# package's file hashes go into the signed list (package.files).
+#
 # Secret: MCPLUGIN_SIGNING_KEY = base64 of a 32-byte Ed25519 seed
 # (`openssl rand -base64 32`). Its public key is printed in this job's log.
 name: Publish
@@ -11,6 +16,8 @@ name: Publish
 on:
   push:
     branches: [main]
+  # Also started by automerge.yml after it merges a pack (a merge made with
+  # the workflow token doesn't start push workflows).
   workflow_dispatch:
 
 permissions:
@@ -24,7 +31,63 @@ env:
   MAVCRAFT_REF: main
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Full-access programs to build
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output previous.json || echo '{"plugins":[]}' > previous.json
+          echo "matrix=$(node scripts/build-native.mjs --plan --previous previous.json)" >> "$GITHUB_OUTPUT"
+
+  native:
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+      - name: Build ${{ matrix.id }} for ${{ matrix.targets }}
+        shell: bash
+        env:
+          ID: ${{ matrix.id }}
+          TARGETS: ${{ matrix.targets }}
+        run: node scripts/build-native.mjs --only "$ID" --target "$TARGETS" --out programs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programs-${{ matrix.id }}-${{ matrix.runner }}
+          path: programs/
+          retention-days: 3
+
   publish:
+    needs: [plan, native]
+    # A failed program build fails the whole publish: the list stays as it is.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.native.result == 'success' || needs.native.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -44,13 +107,21 @@ jobs:
       - name: Install mavcraft-plugin
         run: |
           command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --branch "$MAVCRAFT_REF" mavcraft-plugins --bin mavcraft-plugin
+      - name: Built programs
+        if: needs.native.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: programs-*
+          path: programs
+          merge-multiple: true
       - name: Build every listed plugin
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The list now published: unchanged plugins keep their date and commit.
+          # The list now published: unchanged plugins keep their date and commit,
+          # and published full-access plugins are kept as they are.
           gh release download index --pattern index.json --output previous.json || echo '{"plugins":[]}' > previous.json
-          node scripts/build-index.mjs --out dist --previous previous.json
+          node scripts/build-index.mjs --out dist --previous previous.json --programs programs --publish
       - name: Upload new packages
         env:
           GH_TOKEN: ${{ github.token }}

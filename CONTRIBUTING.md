@@ -8,9 +8,11 @@ Write it in your own repository, then open a pull request that adds `plugins/<id
 
 One plugin per pull request. Fill in the pull request template.
 
+A pack merges by itself once the checks pass. Anything else (UI plugins, drivers, full-access plugins, a new permission, `flight.command`, `device.port`, `ui.replace`, `system.full`, Lua scripts for the drone) waits for a maintainer's review. Full-access plugins must be open source and are built from source by the registry: don't commit their programs. See [docs/publishing.md](docs/publishing.md#review).
+
 ## Improve this repository
 
-Fixes and improvements to the docs, the template, the Rain watch example, the scripts and the workflows are welcome.
+Fixes and improvements to the docs, the templates, the examples, the scripts and the workflows are welcome.
 
 1. Open an issue first for anything larger than a fix, so we can agree on it.
 2. Keep pull requests small and focused. Titles follow conventional commits in the imperative (`fix: ...`, `docs: ...`, `feat: ...`).
@@ -20,8 +22,12 @@ Fixes and improvements to the docs, the template, the Rain watch example, the sc
    node --test examples/*/*.test.js
    node scripts/check-pr.mjs
    MAVCRAFT_PLUGIN=mavcraft-plugin node scripts/build-index.mjs --out dist
-   for d in templates/*/ examples/*/; do mavcraft-plugin check "$d"; done
+   for d in templates/*/ examples/*/; do
+     grep -q '^\[native\]' "$d/plugin.toml" || mavcraft-plugin check "$d"
+   done
    ```
+
+   `examples/native-hello` is skipped: a full-access plugin's programs aren't committed, so `check` fails until you build them all.
 
 4. Changes to `scripts/`, `.github/` and `blocked.json` are made by maintainers; outside pull requests touching them fail the Check workflow. Open an issue instead.
 

@@ -13,6 +13,8 @@ Resolves once MavCraft has answered, with:
   api: 1,
   plugin: { id, name, version },
   gadget: { id, instance, config } | null,  // which gadget this page is, and its saved settings
+  service: false,                           // true on the plugin's service page
+  view: null,                               // "fly", "plan", "setup", "params" or "tools" when shown in place of that view
   lang: "en",                               // MavCraft's language
   look: { theme: "dark" | "light", vars: { "--fg": "...", ... } },
   units: { dist: "m", alt: "m", speed: "m/s", vspeed: "m/s", temp: "C" }  // what the pilot wants to see
@@ -28,6 +30,8 @@ Resolves once MavCraft has answered, with:
 | `look` | `{ theme, vars }` | The pilot changed the theme. The SDK has already applied the new CSS variables. |
 | `lang` | `"de"` | The pilot changed MavCraft's language. |
 | `config` | your gadget's settings | They changed somewhere else (another window, an imported layout). |
+| `command` | `{ id, at, vehicle }` | The pilot picked one of your `[[commands]]`. `at` is `{ lat, lon }` from a map's menu, `vehicle` the system id from a vehicle's menu, otherwise `null`. Goes to the service page if you have one, otherwise to your gadgets in the main window. |
+| `job` | a flight job | One of your flight jobs changed (`flight.command`, see [flying.md](flying.md)). |
 
 `on` returns a function that removes the listener.
 
@@ -66,6 +70,8 @@ const stop = mavcraft.telemetry.subscribe(["lat", "lon", "armed"], (u) => {
 
 At most 8 subscriptions per page.
 
+`u.devices` holds the values of running [drivers](drivers.md), keyed `<plugin id>/<value id>` (numbers or text), when there are any.
+
 ### `mavcraft.vehicles()`
 
 Every connected vehicle: `[{ sysid, name, class, firmware, armed, sim, active, lat, lon }]`. `class` is for example `"copter"`, `"plane"`, `"rover"`; `sim` is `true` for simulators; `lat`/`lon` are `null` without a position.
@@ -101,6 +107,35 @@ One object per plugin, shared by all its gadgets, kept until the plugin is remov
 - `mavcraft.gadget.setConfig(value)` saves them (JSON, up to 8 KB).
 
 Settings belong to one gadget on the map and are saved with the pilot's layout, so two copies of your gadget can be set up differently. Use `storage` for data shared by the whole plugin.
+
+## Service page (`service`)
+
+`service = "service.html"` in `plugin.toml` (with the `service` permission) runs that page with no window in MavCraft's main window while the plugin is on. It gets the same calls as a gadget, and `info.service` is `true`. Use it to watch telemetry and answer your commands without a gadget shown. Keep it light: it runs the whole time.
+
+## Proposals (`params.propose`, `mission.propose`)
+
+A plugin never writes parameters or missions. It proposes; the pilot gets a card, **Review** puts the change into Parameters or Plan as unsaved edits marked with the plugin's name, and only the pilot's **Write** sends it.
+
+```js
+// The shown vehicle's parameters; null for one it doesn't have. Up to 256 names.
+const v = await mavcraft.params.get(["RTL_ALT", "RTL_ALT_M"]);
+// 1 to 64 parameters, numbers only, each one the vehicle has; a note up to 300 characters.
+await mavcraft.params.propose({ RTL_ALT_M: 30 }, "Return higher over the trees"); // { id, changes }
+
+// The plan in Plan: [{ command, frame, lat, lon, alt, params }]
+const plan = await mavcraft.mission.get();
+// 1 to 500 items; command is the MAV_CMD number; frame 0 sea level, 3 above home (default), 10 above terrain.
+await mavcraft.mission.propose(
+  [{ command: 22, lat: 59.91, lon: 10.75, alt: 20 }, { command: 16, lat: 59.92, lon: 10.75, alt: 30 }],
+  "Survey start",
+); // { id, items }
+```
+
+ArduPilot 4.7 renamed many parameters (`RTL_ALT` in cm became `RTL_ALT_M` in metres). Ask for both names and use the one that isn't `null`.
+
+## Flying (`flight.command`)
+
+`mavcraft.flight.vehicles()`, `.run(plan)`, `.job(id)` and `.abort(id)` send typed plans through MavCraft's command gate and supervisor, on drones the pilot granted, simulators only for now. See [flying.md](flying.md).
 
 ## Strings: `mavcraft.t(table, key, vars)`
 
@@ -143,6 +178,9 @@ The page background is transparent, so the gadget's own panel and opacity show t
 | `storage` | 256 KB |
 | Gadget settings | 8 KB |
 | Pop-ups | 6 a minute, 200 characters |
+| Parameter proposal | 1 to 64 parameters, note 300 characters |
+| Mission proposal | 1 to 500 items |
+| Flight plan | 32 KB |
 | Package | 25 MB, 1,000 files |
 
 ## The protocol
