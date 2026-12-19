@@ -25,6 +25,7 @@
 //
 // Needs the mavcraft-plugin CLI on PATH, or MAVCRAFT_PLUGIN=/path/to/it.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {
   CLOSED_LICENCES,
@@ -78,8 +79,18 @@ for (const id of listingIds()) {
     if (listing.section === "official" && listing.source?.repo !== "self" && !String(listing.source?.repo).startsWith("uavmatrix/"))
       throw new Error(`${id}: only UAVmatrix's own plugins are "official"`);
     const self = listing.source?.repo === "self";
-    const dir = sourceDir(id, listing.source);
+    let dir = sourceDir(id, listing.source);
     const programs = nativePrograms(dir);
+    // A full-access plugin in this repository is packed from a copy, so the
+    // built programs never land in the working tree. Build output and
+    // programs already there are left out (Git ignores them anyway).
+    if (programs && self) {
+      const copy = fs.mkdtempSync(path.join(os.tmpdir(), "mcplugin-self-"));
+      const skip = new Set(["target", "node_modules"].map((d) => path.join(dir, d)));
+      for (const rel of Object.values(programs)) skip.add(path.join(dir, rel));
+      fs.cpSync(dir, copy, { recursive: true, filter: (src) => !skip.has(src) });
+      dir = copy;
+    }
 
     if (programs) {
       const version = fs.readFileSync(path.join(dir, "plugin.toml"), "utf8").match(/^\s*version\s*=\s*"([^"]+)"/m)?.[1];
@@ -95,7 +106,6 @@ for (const id of listingIds()) {
         console.log(`same ${id} ${version}  (full access, already published)`);
         continue;
       }
-      if (self) throw new Error(`${id}: full-access plugins are built from an author's repository at a pinned commit`);
       addPrograms(id, dir, programs);
     }
 
