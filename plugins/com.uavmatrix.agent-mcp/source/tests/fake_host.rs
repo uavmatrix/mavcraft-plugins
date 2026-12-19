@@ -39,12 +39,12 @@ struct FakeHost {
     data: PathBuf,
 }
 
+/// A fresh folder per call: tests run in parallel in one process, so the
+/// name carries a counter, not only the process id.
 fn temp_dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!(
-        "agent-mcp-test-{name}-{}-{}",
-        std::process::id(),
-        Instant::now().elapsed().as_nanos()
-    ));
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let d = std::env::temp_dir().join(format!("agent-mcp-test-{name}-{}-{n}", std::process::id(),));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
