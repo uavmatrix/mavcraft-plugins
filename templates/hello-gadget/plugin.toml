@@ -21,3 +21,12 @@ id = "main"
 name = "Hello"
 width = 220
 height = 96
+
+# Optional: anything else your plugin adds, listed on its page in MavCraft
+# with a button that opens it (gadgets are listed for you). See
+# docs/developing.md, "Tell pilots where to find it".
+# [[adds]]
+# id = "map"
+# kind = "map"
+# name = "My map layer"
+# open = "drawer:map"
