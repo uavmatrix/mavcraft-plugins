@@ -68,13 +68,25 @@ name = "My gadget"              # shown in the Gadget menu and the gadget's titl
 width = 240                     # default size in pixels; the pilot can resize
 height = 140
 
-[i18n.de]                       # optional: translated store text and gadget names
+[[adds]]                        # optional: anything else it adds, listed on its page with a link
+id = "warning"                  # unique within the plugin
+kind = "action"                 # settings, gadget, chip, menu, view, map, server, action, other
+name = "Rain warning before arming"
+open = "gadget:main"            # optional link: gadget:<your gadget>, view:<fly|plan|setup|params|tools>, drawer:<id>
+# place = "Top bar"             # where to find it, in words, when there is no link
+
+[i18n.de]                       # optional: translated store text, gadget and adds names
 name = "Mein Plugin"
 description = "..."
 gadgets = { main = "Mein Gadget" }
+adds = { warning = "Regenwarnung vor dem Scharfschalten" }
 ```
 
 Unknown keys are an error, so a typo is caught at once. `mavcraft-plugin check my-plugin` validates the file and that `entry` and `icon` exist.
+
+### Tell pilots where to find it
+
+Your plugin's page in MavCraft lists everything it adds, each with a button that opens it, so pilots don't have to search the app. Every gadget is listed for you: its button adds it to the Fly view, or shows the one already there. List anything else under `[[adds]]`, with `open` (a link) or `place` (where to find it, in words). Links only go to MavCraft's own places: `gadget:<id>`, `view:<view>` or `drawer:<drawer>` (`link`, `sim`, `vehicle`, `outputs`, `preflight`, `safety`, `alerts`, `video`, `map`, `status`, `share`, `assistant`, `logs`, `app`, `help`). `[[adds]]` needs a MavCraft version that knows it, so set `mavcraft` to that version or newer when you use it.
 
 ### Permissions
 
