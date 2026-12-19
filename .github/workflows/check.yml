@@ -83,14 +83,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The tool is cached per MavCraft commit, so a newer main is never
+      # checked with an older tool.
+      - name: MavCraft commit
+        id: mavcraft
+        run: |
+          sha=$(git ls-remote https://github.com/uavmatrix/mavcraft "refs/heads/$MAVCRAFT_REF" | cut -f1)
+          test -n "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: ~/.cargo/bin/mavcraft-plugin
-          key: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-${{ github.run_id }}
-          restore-keys: mavcraft-plugin-${{ env.MAVCRAFT_REF }}-
+          key: mavcraft-plugin-${{ steps.mavcraft.outputs.sha }}
       - name: Install mavcraft-plugin
         run: |
-          command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --branch "$MAVCRAFT_REF" mavcraft-plugins --bin mavcraft-plugin
+          command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --rev "${{ steps.mavcraft.outputs.sha }}" mavcraft-plugins --bin mavcraft-plugin
       - name: Who opened the pull request
         id: who
         if: github.event_name == 'pull_request'
