@@ -1,0 +1,127 @@
+#app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 8px 6px;
+  font-size: 12px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.filters .f {
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  background: transparent;
+}
+.filters .f:hover {
+  color: var(--fg);
+}
+.filters .f.on {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+}
+.strip {
+  position: relative;
+  height: 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 9.5px;
+  color: var(--dim);
+  margin: 0 2px;
+}
+.strip .tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.strip .tick:first-child {
+  transform: none;
+  color: var(--fg);
+}
+.strip .tick:last-child {
+  transform: translateX(-100%);
+}
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.row {
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+  padding: 3px 0 4px;
+}
+.row .head {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.row .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+.row .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row.sev-block .name {
+  color: var(--bad);
+  font-weight: 600;
+}
+.row.later .name {
+  opacity: 0.75;
+}
+.row .meta {
+  flex: none;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.bar {
+  position: relative;
+  height: 3px;
+  margin: 3px 2px 0 14px;
+  background: color-mix(in oklab, var(--line) 50%, transparent);
+  border-radius: 2px;
+}
+.bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+}
+.card {
+  margin: 5px 0 2px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+.card .text {
+  white-space: pre-wrap;
+  line-height: 1.35;
+}
+.empty {
+  padding: 12px 2px;
+}
+.foot {
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.foot.err {
+  color: var(--warn);
+}
