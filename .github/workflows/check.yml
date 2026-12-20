@@ -123,7 +123,7 @@ jobs:
           MAINTAINER: ${{ steps.who.outputs.maintainer == 'true' }}
         run: node scripts/check-pr.mjs
       - name: Example plugin tests
-        run: node --test examples/*/*.test.js
+        run: node --test examples/*/*.test.js plugins/*/source/*.test.js
       - name: Agent MCP tests
         run: |
           cargo test --manifest-path plugins/com.uavmatrix.agent-mcp/source/Cargo.toml
