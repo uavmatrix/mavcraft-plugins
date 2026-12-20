@@ -62,7 +62,6 @@
   };
 
   var LEADS = [15, 30, 45, 60];
-  var REFRESH_MS = 10 * 60 * 1000;
   var el = {
     head: document.getElementById("headline"),
     bars: document.getElementById("bars"),
@@ -78,6 +77,8 @@
     fetchedAt: 0,
     fetchedPos: null,
     error: null,
+    // After a failed fetch: not before this (ms), so being offline isn't a request a second.
+    retryAt: 0,
     loading: false,
     warnedUntil: 0,
   };
@@ -143,10 +144,7 @@
   }
 
   function due() {
-    if (!st.pos || st.loading) return false;
-    if (!st.steps) return true;
-    if (Date.now() - st.fetchedAt > REFRESH_MS) return true;
-    return !st.fetchedPos || rain.km(st.fetchedPos, st.pos) > 3;
+    return rain.due(st, Date.now());
   }
 
   function load() {
@@ -165,12 +163,14 @@
         st.fetchedAt = Date.now();
         st.fetchedPos = at;
         st.error = null;
+        st.retryAt = 0;
         // Kept, so the gadget shows the last forecast at once next time.
         save();
       })
       .catch(function (e) {
         st.error = String(e && e.message ? e.message : e);
-        st.fetchedAt = Date.now() - REFRESH_MS + 60000; // try again in a minute
+        // Try again in a minute. fetchedAt stays the time of the forecast shown.
+        st.retryAt = Date.now() + rain.RETRY_MS;
       })
       .then(function () {
         st.loading = false;
