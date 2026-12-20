@@ -4,7 +4,9 @@
 // - every plugins/<id>/listing.json is well formed;
 // - a pull request from outside the maintainers may only add or change
 //   community listings with "reviewed": false, and may not touch
-//   blocked.json, scripts, workflows or "official" listings.
+//   blocked.json, scripts, workflows, "official" listings, or the code of a
+//   plugin listed from this repository ("repo": "self", like the examples
+//   the official Rain watch is built from).
 //
 // With BASE set it also writes the listings the pull request changes to
 // $GITHUB_OUTPUT (`changed` and `deleted`, space separated, and `only_listings`
@@ -67,7 +69,25 @@ if (base) {
 }
 if (base && !maintainer) {
   const changed = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
+  // Folders listed plugins are built from in this repository, as main has
+  // them and as the pull request has them: changing one changes what the
+  // registry publishes for that listing, whatever its listing.json says.
+  const selfDirs = new Set();
+  const addSelf = (l) => {
+    if (l?.source?.repo === "self" && typeof l.source.path === "string") selfDirs.add(l.source.path.replace(/^\/+|\/+$/g, ""));
+  };
+  for (const l of Object.values(now)) addSelf(l);
+  const baseIds = execFileSync("git", ["ls-tree", "-d", "--name-only", `${base}:plugins`], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
+  for (const id of baseIds) {
+    try {
+      addSelf(JSON.parse(execFileSync("git", ["show", `${base}:plugins/${id}/listing.json`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })));
+    } catch {
+      /* no listing there */
+    }
+  }
   for (const f of changed) {
+    const inSelf = [...selfDirs].find((d) => d && (f === d || f.startsWith(`${d}/`)));
+    if (inSelf) problems.push(`${f}: ${inSelf} is the source of a listed plugin; only maintainers change it`);
     const m = f.match(/^plugins\/([^/]+)\/listing\.json$/);
     if (!m) {
       if (f.startsWith("plugins/") || f === "blocked.json" || f.startsWith("scripts/") || f.startsWith(".github/"))

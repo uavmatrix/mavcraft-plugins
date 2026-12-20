@@ -17,6 +17,14 @@
 // plugin already published at its version is kept as it is, without a
 // rebuild: its programs can't be rebuilt to the same bytes.
 //
+// With --publish, one plugin that can't be built (its author's repository
+// is gone, the commit was force-pushed away, a tool change) never stops the
+// list: a plugin that is published already keeps its published entry, and
+// a new one is left out, each with a warning. Otherwise a single broken
+// listing would also hold back every other update, and blocked.json, the
+// emergency switch that turns a harmful plugin off. Blocked plugins aren't
+// built at all on publish. Pull request checks stay strict.
+//
 // Full-access plugins (kind = "native" with [native] program): their
 // programs come from --programs DIR (DIR/<id>/<path>, built from source by
 // build-native.mjs); the author's commit may not hold them. Their code must
@@ -30,6 +38,7 @@ import path from "node:path";
 import {
   CLOSED_LICENCES,
   ID,
+  latestPublished,
   MAX_PACKAGE,
   arg,
   args_all,
@@ -67,11 +76,18 @@ function addPrograms(id, dir, programs) {
   }
 }
 
+const blocked = JSON.parse(fs.readFileSync(path.join(root, "blocked.json"), "utf8")).blocked ?? [];
+
 fs.mkdirSync(out, { recursive: true });
 const plugins = [];
 const problems = [];
+const warnings = [];
 for (const id of listingIds()) {
   if (only.length && !only.includes(id)) continue;
+  if (publish && blocked.includes(id)) {
+    console.warn(`skip ${id}: blocked`);
+    continue;
+  }
   try {
     if (!ID.test(id)) throw new Error(`folder name ${id} is not a plugin id`);
     const listing = readListing(id);
@@ -141,14 +157,28 @@ for (const id of listingIds()) {
     const kind = fullAccess ? "full access" : manifest.kind;
     console.log(`ok   ${id} ${manifest.version}  ${kind}  ${manifest.permissions.join(", ") || "no permissions"}  ${size} bytes`);
   } catch (e) {
-    problems.push(String(e.message || e));
-    console.error(`FAIL ${id}: ${e.message || e}`);
+    const why = String(e.message || e);
+    const before = publish ? latestPublished(previous, id) : null;
+    if (publish) {
+      // Kept as published (its package is in its release already), or left
+      // out if it never was: the rest of the list and the block list go out.
+      if (before) plugins.push(before);
+      const what = before ? `kept the published ${before.manifest.version}` : "left out";
+      warnings.push(`${id}: ${why} (${what})`);
+      console.warn(`WARN ${id}: ${why}; ${what}`);
+    } else {
+      problems.push(why);
+      console.error(`FAIL ${id}: ${why}`);
+    }
   }
 }
-const blocked = JSON.parse(fs.readFileSync(path.join(root, "blocked.json"), "utf8")).blocked ?? [];
 const index = { format: 1, generated: new Date().toISOString(), plugins, blocked };
 fs.writeFileSync(path.join(out, "index.json"), JSON.stringify(index, null, 2) + "\n");
 console.log(`\n${plugins.length} plugin(s) in ${path.join(out, "index.json")}`);
+// publish.yml fails the run after the list is out, so a maintainer sees it.
+if (warnings.length) fs.writeFileSync(path.join(out, "not-rebuilt.txt"), warnings.join("\n") + "\n");
+if (warnings.length && process.env.GITHUB_STEP_SUMMARY)
+  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Not rebuilt\n\n${warnings.map((w) => `- ${w}`).join("\n")}\n`);
 if (problems.length) {
   console.error(`${problems.length} problem(s)`);
   process.exit(1);
