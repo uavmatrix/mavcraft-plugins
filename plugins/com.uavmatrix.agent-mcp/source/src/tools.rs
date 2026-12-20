@@ -313,6 +313,16 @@ fn run_plan(host: &dyn Host, jobs: &Jobs, plan: Map<String, Value>) -> Value {
     }
 }
 
+/// Whether a job can still change: waiting for approval or running. Every
+/// other status (done, failed, aborted, overridden, rejected, expired) is
+/// its end.
+fn job_live(j: &Value) -> bool {
+    matches!(
+        j.get("status").and_then(Value::as_str),
+        Some("awaiting_approval" | "running")
+    )
+}
+
 /// The job now, from MavCraft (kept for waiters too).
 fn fetch_job(host: &dyn Host, jobs: &Jobs, id: u64) -> Result<Option<Value>, HostError> {
     let j = host.call(method::FLIGHT_JOB, json!({ "id": id }), CALL)?;
@@ -451,7 +461,9 @@ pub fn call(cx: &Ctx, name: &str, args: &Value) -> Option<Value> {
                 };
                 let current = now.get("version").and_then(Value::as_u64).unwrap_or(0);
                 let after = a.after_version.unwrap_or(current);
-                let j = if waiter.is_some() && current <= after {
+                // A finished job never changes again: answer at once
+                // instead of holding the agent for the whole wait.
+                let j = if waiter.is_some() && current <= after && job_live(&now) {
                     wait_job(host, jobs, a.job, after, Duration::from_secs_f64(wait)).unwrap_or(now)
                 } else {
                     now
