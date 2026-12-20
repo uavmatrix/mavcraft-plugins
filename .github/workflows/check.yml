@@ -25,10 +25,10 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Full-access programs to build
@@ -49,10 +49,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
@@ -64,7 +64,7 @@ jobs:
           ID: ${{ matrix.id }}
           TARGETS: ${{ matrix.targets }}
         run: node scripts/build-native.mjs --only "$ID" --target "$TARGETS" --out programs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: programs-${{ matrix.id }}-${{ matrix.runner }}
           path: programs/
@@ -76,11 +76,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # The tool is cached per MavCraft commit, so a newer main is never
@@ -91,7 +91,7 @@ jobs:
           sha=$(git ls-remote https://github.com/uavmatrix/mavcraft "refs/heads/$MAVCRAFT_REF" | cut -f1)
           test -n "$sha"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cargo/bin/mavcraft-plugin
           key: mavcraft-plugin-${{ steps.mavcraft.outputs.sha }}
@@ -139,7 +139,7 @@ jobs:
           done
       - name: Built programs
         if: needs.native.result == 'success'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: programs-*
           path: programs
