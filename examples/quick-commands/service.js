@@ -30,10 +30,14 @@ async function returnHigher() {
   // ArduPilot 4.7 renamed RTL_ALT (cm) to RTL_ALT_M (m). Ask for both;
   // the one this drone doesn't have comes back as null.
   const v = await mc.params.get(["RTL_ALT", "RTL_ALT_M"]);
+  // 10 m higher, and at least 30 m; the note says how much higher it really is.
+  const metres = (m) => Math.round(m * 10) / 10;
   if (typeof v.RTL_ALT_M === "number") {
-    await mc.params.propose({ RTL_ALT_M: Math.max(30, v.RTL_ALT_M + 10) }, say("higher", { alt: 10 }));
+    const to = Math.max(30, v.RTL_ALT_M + 10);
+    await mc.params.propose({ RTL_ALT_M: to }, say("higher", { alt: metres(to - v.RTL_ALT_M) }));
   } else if (typeof v.RTL_ALT === "number") {
-    await mc.params.propose({ RTL_ALT: Math.max(3000, v.RTL_ALT + 1000) }, say("higher", { alt: 10 }));
+    const to = Math.max(3000, v.RTL_ALT + 1000);
+    await mc.params.propose({ RTL_ALT: to }, say("higher", { alt: metres((to - v.RTL_ALT) / 100) }));
   } else {
     return mc.notify(say("noParam"), "warn");
   }
