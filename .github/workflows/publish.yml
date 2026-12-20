@@ -86,8 +86,9 @@ jobs:
 
   publish:
     needs: [plan, native]
-    # A failed program build fails the whole publish: the list stays as it is.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.native.result == 'success' || needs.native.result == 'skipped') }}
+    # A failed program build doesn't hold the list back: that plugin keeps
+    # its published version (build-index.mjs) and the run fails at the end.
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -115,7 +116,7 @@ jobs:
         run: |
           command -v mavcraft-plugin || cargo install --locked --git https://github.com/uavmatrix/mavcraft --rev "${{ steps.mavcraft.outputs.sha }}" mavcraft-plugins --bin mavcraft-plugin
       - name: Built programs
-        if: needs.native.result == 'success'
+        if: needs.native.result == 'success' || needs.native.result == 'failure'
         uses: actions/download-artifact@v4
         with:
           pattern: programs-*
@@ -132,7 +133,7 @@ jobs:
       - name: Upload new packages
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/upload-packages.mjs dist
+        run: node scripts/upload-packages.mjs dist --previous previous.json
       - name: Sign and publish the list
         env:
           GH_TOKEN: ${{ github.token }}
@@ -144,3 +145,12 @@ jobs:
           mavcraft-plugin verify dist/index.json dist/index.json.sig "$(mavcraft-plugin public-key)"
           gh release view index >/dev/null 2>&1 || gh release create index --title "Plugin list" --notes "The signed plugin list MavCraft reads. Updated on every merge to main." --latest=false
           gh release upload index dist/index.json dist/index.json.sig --clobber
+      # Plugins that couldn't be rebuilt kept their published entry (or were
+      # left out if new), so the list and the block list still went out
+      # above. The run fails here so a maintainer looks at them.
+      - name: Plugins that weren't rebuilt
+        run: |
+          if [ -s dist/not-rebuilt.txt ]; then
+            cat dist/not-rebuilt.txt
+            exit 1
+          fi

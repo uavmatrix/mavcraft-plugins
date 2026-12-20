@@ -53,7 +53,7 @@ Nothing installs by itself. Pilots install, and updates wait until every drone i
 - fetches each listed plugin at its pinned commit and runs `mavcraft-plugin check` (manifest, permissions, `[net]` domains, file names, sizes, and the files a plugin names: theme style sheets, HUD layouts, GeoJSON, scripts, a driver's `.wasm`, a full-access plugin's programs);
 - builds full-access plugins' programs from source, one plugin and one kind of computer per job (see [Full-access plugins](#full-access-plugins));
 - packs each plugin exactly as Publish will, with the SHA-256 of every file in it;
-- validates every `listing.json`, and that a pull request from outside the maintainers doesn't touch `official` listings, `reviewed`, `blocked.json`, scripts or workflows;
+- validates every `listing.json`, and that a pull request from outside the maintainers doesn't touch `official` listings, `reviewed`, `blocked.json`, scripts, workflows or the code of a plugin listed from this repository (`"repo": "self"`, such as `examples/rain-watch`);
 - runs the examples' tests and checks the template and the examples;
 - says in its **Review** step whether the pull request can merge by itself or needs a maintainer, and why.
 
@@ -102,7 +102,9 @@ To check a full-access plugin locally, build the program for every target in `[n
 1. Raise `version` in your `plugin.toml` and commit.
 2. Open a pull request that changes `source.commit` in your `listing.json`.
 
-A published version never changes. If the package for an existing version would differ, Publish fails and asks for a new version. Pilots see the update in the store, and are asked again if it adds a permission.
+A published version never changes. If the package for an existing version would differ, that plugin keeps its published package in the list and Publish fails at the end, asking for a new version.
+
+One plugin never holds back the others or the block list. If a listing can't be built (its repository or commit is gone, a program didn't build), Publish keeps the version already published, or leaves a new plugin out, still signs and uploads the list with every other update and `blocked.json`, and then fails so a maintainer looks. Blocked plugins aren't built at all. Pull request checks stay strict. Pilots see the update in the store, and are asked again if it adds a permission.
 
 ## Removing and blocking
 

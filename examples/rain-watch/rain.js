@@ -67,7 +67,25 @@
     return 12742 * Math.asin(Math.sqrt(h));
   }
 
-  var api = { WET_MM: WET_MM, forecastUrl: forecastUrl, parse: parse, assess: assess, km: km };
+  /** How long to wait after a failed fetch before trying again. */
+  var RETRY_MS = 60 * 1000;
+  /** How old a forecast may get before it is fetched again. */
+  var REFRESH_MS = 10 * 60 * 1000;
+
+  /**
+   * Whether to fetch the forecast now: a position is known, nothing is
+   * loading, the last failure was over a minute ago, and there is no
+   * forecast yet, it is old, or the drone moved over 3 km since.
+   */
+  function due(st, nowMs) {
+    if (!st.pos || st.loading) return false;
+    if (st.retryAt && nowMs < st.retryAt) return false;
+    if (!st.steps) return true;
+    if (nowMs - st.fetchedAt > REFRESH_MS) return true;
+    return !st.fetchedPos || km(st.fetchedPos, st.pos) > 3;
+  }
+
+  var api = { WET_MM: WET_MM, RETRY_MS: RETRY_MS, REFRESH_MS: REFRESH_MS, forecastUrl: forecastUrl, parse: parse, assess: assess, km: km, due: due };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.rain = api;
 })(this);
