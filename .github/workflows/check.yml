@@ -121,6 +121,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           # Maintainers may change official listings, scripts and workflows.
           MAINTAINER: ${{ steps.who.outputs.maintainer == 'true' }}
+          # Dependabot may bump action versions in workflows, nothing more.
+          DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
         run: node scripts/check-pr.mjs
       - name: Example plugin tests
         run: node --test examples/*/*.test.js plugins/*/source/*.test.js scripts/*.test.mjs

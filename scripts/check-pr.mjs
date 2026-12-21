@@ -6,13 +6,15 @@
 //   community listings with "reviewed": false, and may not touch
 //   blocked.json, scripts, workflows, "official" listings, or the code of a
 //   plugin listed from this repository ("repo": "self", like the examples
-//   the official Rain watch is built from).
+//   the official Rain watch is built from);
+// - a Dependabot pull request (DEPENDABOT=true) may change workflows, but
+//   only the version of an action on a `uses:` line, and nothing else.
 //
 // With BASE set it also writes the listings the pull request changes to
 // $GITHUB_OUTPUT (`changed` and `deleted`, space separated, and `only_listings`
 // = true when it changes nothing else), for scripts/review.mjs.
 //
-//   BASE=<base sha> MAINTAINER=true|false node scripts/check-pr.mjs
+//   BASE=<base sha> MAINTAINER=true|false [DEPENDABOT=true] node scripts/check-pr.mjs
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -57,6 +59,15 @@ for (const id of ids) {
 
 const base = process.env.BASE;
 const maintainer = process.env.MAINTAINER === "true";
+const dependabot = process.env.DEPENDABOT === "true";
+// A changed line that only names an action at a new version, as Dependabot
+// writes it: `uses: owner/repo[/path]@ref`, maybe with a `# vX.Y.Z` comment.
+const USES = /^[+-]\s*(-\s+)?uses:\s*[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+@[A-Za-z0-9_.-]+(\s+#\s*[A-Za-z0-9_. -]*)?\s*$/;
+function onlyActionVersions(f) {
+  const diff = execFileSync("git", ["diff", "--unified=0", `${base}...HEAD`, "--", f], { cwd: root, encoding: "utf8" });
+  const lines = diff.split("\n").filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---) /.test(l));
+  return lines.length > 0 && lines.every((l) => USES.test(l));
+}
 if (base) {
   const files = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
   const listed = files.map((f) => f.match(/^plugins\/([^/]+)\/listing\.json$/)?.[1]).filter(Boolean);
@@ -90,6 +101,7 @@ if (base && !maintainer) {
     if (inSelf) problems.push(`${f}: ${inSelf} is the source of a listed plugin; only maintainers change it`);
     const m = f.match(/^plugins\/([^/]+)\/listing\.json$/);
     if (!m) {
+      if (dependabot && /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f) && onlyActionVersions(f)) continue;
       if (f.startsWith("plugins/") || f === "blocked.json" || f.startsWith("scripts/") || f.startsWith(".github/"))
         problems.push(`${f}: only maintainers change this; open an issue if it needs changing`);
       continue;
