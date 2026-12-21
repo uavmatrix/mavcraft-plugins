@@ -32,6 +32,8 @@ NAMES = {
     "sv": ("Swedish", "Svenska"), "th": ("Thai", "ไทย"), "tr": ("Turkish", "Türkçe"),
     "uk": ("Ukrainian", "Українська"), "vi": ("Vietnamese", "Tiếng Việt"),
     "zh-Hans": ("Chinese (Simplified)", "简体中文"), "zh-Hant": ("Chinese (Traditional)", "繁體中文"),
+    "nb": ("Norwegian", "Norsk bokmål"), "ar": ("Arabic", "العربية"), "ro": ("Romanian", "Română"),
+    "hu": ("Hungarian", "Magyar"), "el": ("Greek", "Ελληνικά"),
 }
 
 # Any MavCraft: builds without [[voices]] skip the entry when they read the
