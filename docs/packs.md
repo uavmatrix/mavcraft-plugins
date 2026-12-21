@@ -80,7 +80,7 @@ file = "scripts/rf_alt.lua"    # the file name is the name on the vehicle
 description = "Says the rangefinder altitude every 10 s."
 vehicles = ["copter"]
 
-[[voices]]                     # a recorded voice for spoken alerts (MavCraft 0.2.34 or later)
+[[voices]]                     # a recorded voice for spoken alerts (MavCraft with voice support; older builds skip the entry)
 id = "ava"
 name = "Ava"
 lang = "nb"                    # the app language it speaks

@@ -34,8 +34,10 @@ NAMES = {
     "zh-Hans": ("Chinese (Simplified)", "简体中文"), "zh-Hant": ("Chinese (Traditional)", "繁體中文"),
 }
 
-# The first version of MavCraft that reads [[voices]].
-MAVCRAFT = ">=0.2.34"
+# Any MavCraft: builds without [[voices]] skip the entry when they read the
+# list (index-v2.json is read entry by entry; index.json leaves voices out),
+# and dev builds carry the version 0.1.0 from Cargo.toml.
+MAVCRAFT = ">=0.1"
 
 
 def sample_lines(mavcraft: Path, lang: str, app_name: str):
@@ -123,7 +125,7 @@ sample_url = "{url}"
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mavcraft", required=True, type=Path)
-    ap.add_argument("--version", default="1.0.0")
+    ap.add_argument("--version", default="1.0.1")
     ap.add_argument("--app-name", default="MavCraft GCS")
     ap.add_argument("--langs", default="all")
     a = ap.parse_args()
