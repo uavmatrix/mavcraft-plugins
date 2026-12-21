@@ -1,0 +1,45 @@
+# Generates MavCraft natural-voice packs (Azure, voices/gen.py) from the
+# phrase list and alert strings in uavmatrix/mavcraft, and commits the clips
+# to this branch under voices/packs/<lang>/. Only new lines are generated.
+name: Voice packs
+
+on:
+  push:
+    branches: [claude/project-thread-yj3yvh]
+    paths: [voices/gen.py, voices/langs.txt, .github/workflows/voice-build.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: voice-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: uavmatrix/mavcraft
+          ref: claude/project-thread-yj3yvh
+          path: mavcraft
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Generate
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+        run: python3 voices/gen.py --mavcraft mavcraft --out voices/packs --langs "$(tr -d ' \n' < voices/langs.txt)"
+      - name: Commit packs to this branch
+        if: always() && github.ref_name == 'claude/project-thread-yj3yvh'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A voices/packs
+          git commit -q -m "Voice packs from run ${{ github.run_id }}" || exit 0
+          git pull -q --rebase
+          git push

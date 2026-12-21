@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Build MavCraft natural-voice packs with Azure text to speech.
+
+For each language it lists everything MavCraft's voice engine may ask for:
+whole sentences for the common callouts (mode changes, arming, battery %,
+waypoints), the pieces other callouts are built from (each template's
+words, numbers, unit words) and, in English, common autopilot messages.
+Each line becomes one trimmed mono MP3 named by a hash of voice + language
++ text, so a rerun only makes what is new. voice.json maps the normalised
+text to its file; MavCraft's lib/voice/clips.ts uses the same norm().
+
+Usage: gen.py --mavcraft PATH --out DIR [--langs en,de] [--voice NAME]
+Needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION, and ffmpeg on PATH.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+VOICE = "en-US-AvaMultilingualNeural"
+
+# MavCraft language code -> the locale the voice speaks.
+LOCALES = {
+    "en": "en-US", "cs": "cs-CZ", "da": "da-DK", "de": "de-DE", "es": "es-ES",
+    "fi": "fi-FI", "fil": "fil-PH", "fr": "fr-FR", "he": "he-IL", "hi": "hi-IN",
+    "id": "id-ID", "it": "it-IT", "ja": "ja-JP", "ko": "ko-KR", "ms": "ms-MY",
+    "nl": "nl-NL", "pl": "pl-PL", "pt": "pt-PT", "ru": "ru-RU", "sv": "sv-SE",
+    "th": "th-TH", "tr": "tr-TR", "uk": "uk-UA", "vi": "vi-VN",
+    "zh-Hans": "zh-CN", "zh-Hant": "zh-TW",
+}
+
+VAR = re.compile(r"\{\{\s*(\w+)\s*\}\}")
+
+
+def norm(s: str) -> str:
+    """Same as norm() in MavCraft's lib/voice/clips.ts."""
+    s = unicodedata.normalize("NFC", s).lower()
+    s = re.sub(r"\s+", " ", s)
+    edge = lambda c: c.isspace() or unicodedata.category(c).startswith("P")
+    i, j = 0, len(s)
+    while i < j and edge(s[i]):
+        i += 1
+    while j > i and edge(s[j - 1]):
+        j -= 1
+    return s[i:j]
+
+
+def render(tpl: str, vars: dict) -> str:
+    return VAR.sub(lambda m: str(vars.get(m.group(1), "")), tpl)
+
+
+def pieces(tpl: str):
+    """A template's literal words, between its {{values}}."""
+    return [p for p in VAR.split(tpl)[::2] if norm(p)]
+
+
+def phrase_list(mavcraft: Path, lang: str, app_name: str):
+    loc = mavcraft / "app/src/locales"
+    en = json.loads((loc / "en/alerts.json").read_text())
+    try:
+        own = json.loads((loc / f"{lang}/alerts.json").read_text())
+    except FileNotFoundError:
+        own = {}
+    al = {**en, **own}
+    say = {**en["say"], **own.get("say", {})}
+    words = {**en["unitWords"], **own.get("unitWords", {})}
+    spec = json.loads((mavcraft / "app/src/lib/voice/phrases.json").read_text())
+    out = []
+    for k in spec["sentences"]["plain"]:
+        out.append(say[k])
+    for name in spec["modes"].values():
+        out.append(render(say["mode"], {"mode": name}))
+    for k, r in spec["sentences"]["range"].items():
+        for n in range(r["from"], r["to"] + 1):
+            out.append(render(say[k], {r["var"]: n}))
+    out.append(render(al["testLine"], {"appName": app_name}))
+    for tpl in say.values():
+        out += pieces(tpl)
+    out += [str(n) for n in range(spec["numbers"]["to"] + 1)]
+    out += [str(n * 1000) for n in range(1, spec["numbers"]["thousands"] + 1)]
+    out += list(words.values())
+    if al.get("voicePoint"):
+        out.append(al["voicePoint"])
+    if lang == "en":
+        out += spec["messages"]
+    seen, uniq = set(), []
+    for t in out:
+        n = norm(t)
+        if n and n not in seen:
+            seen.add(n)
+            uniq.append(t.strip())
+    return uniq
+
+
+class Azure:
+    def __init__(self, key, region, voice):
+        self.key, self.region, self.voice = key, region, voice
+        self.chars = 0
+
+    def synth(self, text, locale, dst: Path):
+        ssml = (
+            '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US">'
+            f'<voice name="{self.voice}"><lang xml:lang="{locale}">{escape(text)}</lang></voice></speak>'
+        )
+        for attempt in range(8):
+            req = urllib.request.Request(
+                f"https://{self.region}.tts.speech.microsoft.com/cognitiveservices/v1",
+                data=ssml.encode(),
+                headers={
+                    "Ocp-Apim-Subscription-Key": self.key,
+                    "Content-Type": "application/ssml+xml",
+                    "X-Microsoft-OutputFormat": "riff-24khz-16bit-mono-pcm",
+                    "User-Agent": "mavcraft-voice-packs",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    dst.write_bytes(r.read())
+                self.chars += len(text)
+                return
+            except urllib.error.HTTPError as e:
+                if e.code not in (429, 500, 502, 503, 504):
+                    raise RuntimeError(f"{e.code} {e.read()[:200]!r}") from e
+                wait = float(e.headers.get("Retry-After") or 2 ** attempt)
+            except (urllib.error.URLError, TimeoutError):
+                wait = 2 ** attempt
+            time.sleep(min(wait, 60))
+        raise RuntimeError("gave up after retries")
+
+
+def encode(src: Path, dst: Path):
+    trim = (
+        "silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
+        "silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
+        "afade=t=in:d=0.005,areverse,afade=t=in:d=0.01,areverse"
+    )
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-af", trim,
+                    "-ac", "1", "-ar", "24000", "-b:a", "40k", str(dst)], check=True)
+
+
+def build(az: Azure, mavcraft: Path, lang: str, out: Path, app_name: str, jobs: int):
+    locale = LOCALES[lang]
+    texts = phrase_list(mavcraft, lang, app_name)
+    pack = out / lang
+    (pack / "clips").mkdir(parents=True, exist_ok=True)
+    clips = {}
+    todo = []
+    for t in texts:
+        h = hashlib.sha1(f"{az.voice}|{locale}|{t}".encode()).hexdigest()[:16]
+        f = f"clips/{h}.mp3"
+        clips[norm(t)] = f
+        if not (pack / f).exists():
+            todo.append((t, pack / f))
+
+    def one(item):
+        t, dst = item
+        with tempfile.TemporaryDirectory() as d:
+            raw = Path(d) / "raw.wav"
+            az.synth(t, locale, raw)
+            encode(raw, dst)
+
+    errors = []
+    with ThreadPoolExecutor(jobs) as ex:
+        for item, res in zip(todo, ex.map(lambda i: _safe(one, i), todo)):
+            if res:
+                errors.append(f"{item[0]!r}: {res}")
+    # Clips no longer listed are removed, so a pack holds only what it maps.
+    keep = set(clips.values())
+    for f in (pack / "clips").glob("*.mp3"):
+        if f"clips/{f.name}" not in keep:
+            f.unlink()
+    ok = {k: v for k, v in clips.items() if (pack / v).exists()}
+    (pack / "voice.json").write_text(json.dumps(
+        {"format": 1, "lang": lang, "voice": az.voice, "name": "Ava", "clips": dict(sorted(ok.items()))},
+        ensure_ascii=False, indent=0) + "\n")
+    print(f"{lang}: {len(texts)} lines, {len(todo)} new, {len(errors)} failed")
+    for e in errors[:10]:
+        print("  ", e, file=sys.stderr)
+    return len(errors)
+
+
+def _safe(fn, item):
+    try:
+        fn(item)
+        return None
+    except Exception as e:  # report and keep going
+        return str(e)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mavcraft", required=True, type=Path)
+    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--langs", default="en")
+    ap.add_argument("--voice", default=VOICE)
+    ap.add_argument("--app-name", default="MavCraft GCS")
+    ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--list", action="store_true", help="print the lines and character count only")
+    a = ap.parse_args()
+    langs = list(LOCALES) if a.langs == "all" else a.langs.split(",")
+    if a.list:
+        for lang in langs:
+            texts = phrase_list(a.mavcraft, lang, a.app_name)
+            print(f"{lang}: {len(texts)} lines, {sum(map(len, texts))} characters")
+        return
+    key, region = os.environ.get("AZURE_SPEECH_KEY"), os.environ.get("AZURE_SPEECH_REGION")
+    if not key or not region:
+        sys.exit("AZURE_SPEECH_KEY and AZURE_SPEECH_REGION must be set")
+    az = Azure(key, region, a.voice)
+    failed = sum(build(az, a.mavcraft, lang, a.out, a.app_name, a.jobs) for lang in langs)
+    print(f"characters sent: {az.chars}")
+    if failed:
+        sys.exit(f"{failed} lines failed")
+
+
+if __name__ == "__main__":
+    main()
