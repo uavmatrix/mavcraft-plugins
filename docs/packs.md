@@ -80,6 +80,14 @@ file = "scripts/rf_alt.lua"    # the file name is the name on the vehicle
 description = "Says the rangefinder altitude every 10 s."
 vehicles = ["copter"]
 
+[[voices]]                     # a recorded voice for spoken alerts (MavCraft 0.2.34 or later)
+id = "ava"
+name = "Ava"
+lang = "nb"                    # the app language it speaks
+dir = "voice"                  # voice.json + clips/<name>.mp3
+sample = "voice/sample.mp3"    # "Play sample" on the plugin's page
+sample_url = "https://example.org/sample.mp3"  # optional: playable before install
+
 [i18n.nb]
 contents = { night-ops = "Nattoperasjon" }
 checklists = { club = ["Vindpølse sjekket", "Observatør orientert"] }
@@ -145,8 +153,21 @@ drone is disarmed, after a confirm. A script on the vehicle can do anything
 the autopilot can, so this permission is high risk, and packs that ask for
 it are reviewed by a maintainer before they are listed.
 
+## Voices
+
+A voice speaks MavCraft's alerts in one app language with recorded clips.
+`voice.json` is `{"format": 1, "clips": {"<line>": "clips/<name>.mp3"}}`;
+`<line>` is the text in lower case with single spaces and no punctuation at
+either end. MavCraft uses a clip for a whole line, or builds an alert from
+clips of its words, numbers (0-99, 100-900, 1000-9000), unit words and
+"point"; if any piece is missing, the whole line uses the system voice. Clips
+are MP3, at most 1 MB each and 5000 per voice. The pilot turns it on in
+Messages and alerts › Voice › Natural voice. UAVmatrix's own voices
+(`com.uavmatrix.voice-<lang>`) are made with `voices/gen.py` and
+`voices/plugins.py` in this repository.
+
 ## Checks
 
 `mavcraft-plugin check <dir>` reads every file: HUD layouts must be HUD
-editor exports, GeoJSON must parse, scripts must be UTF-8, style sheets must
+editor exports, GeoJSON must parse, scripts must be UTF-8, every clip a voice names must be there, style sheets must
 pass the rules above.

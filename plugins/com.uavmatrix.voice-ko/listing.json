@@ -1,0 +1,9 @@
+{
+  "section": "official",
+  "reviewed": true,
+  "source": {
+    "repo": "self",
+    "path": "plugins/com.uavmatrix.voice-ko/source",
+    "commit": "self"
+  }
+}

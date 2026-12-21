@@ -9,7 +9,11 @@ Each line becomes one trimmed mono MP3 named by a hash of voice + language
 + text, so a rerun only makes what is new. voice.json maps the normalised
 text to its file; MavCraft's lib/voice/clips.ts uses the same norm().
 
-Usage: gen.py --mavcraft PATH --out DIR [--langs en,de] [--voice NAME]
+Usage: gen.py --mavcraft PATH [--root DIR] [--langs en,de] [--voice NAME]
+
+English goes to voices/packs/en (MavCraft bundles it); every other language
+straight into its registry plugin, plugins/com.uavmatrix.voice-<lang>/source/voice
+(voices/plugins.py writes the rest of that plugin).
 Needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION, and ffmpeg on PATH.
 """
 import argparse
@@ -176,10 +180,16 @@ def encode(src: Path, dst: Path):
                     "-ac", "1", "-ar", "24000", "-b:a", f"{KBPS}k", str(dst)], check=True)
 
 
+def pack_dir(root: Path, lang: str) -> Path:
+    if lang == "en":
+        return root / "voices/packs/en"
+    return root / "plugins" / f"com.uavmatrix.voice-{lang.lower()}" / "source/voice"
+
+
 def build(az: Azure, mavcraft: Path, lang: str, out: Path, app_name: str, jobs: int):
     locale = LOCALES[lang]
     texts = phrase_list(mavcraft, lang, app_name)
-    pack = out / lang
+    pack = pack_dir(out, lang)
     (pack / "clips").mkdir(parents=True, exist_ok=True)
     clips = {}
     todo = []
@@ -236,7 +246,8 @@ def _safe(fn, item):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mavcraft", required=True, type=Path)
-    ap.add_argument("--out", required=True, type=Path)
+    ap.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent,
+                    help="the registry checkout")
     ap.add_argument("--langs", default="en")
     ap.add_argument("--voice", default=VOICE)
     ap.add_argument("--app-name", default="MavCraft GCS")
@@ -255,7 +266,7 @@ def main():
     if not key or not region:
         sys.exit("AZURE_SPEECH_KEY and AZURE_SPEECH_REGION must be set")
     az = Azure(key, region, a.voice, a.max_chars)
-    failed = sum(build(az, a.mavcraft, lang, a.out, a.app_name, a.jobs) for lang in langs)
+    failed = sum(build(az, a.mavcraft, lang, a.root, a.app_name, a.jobs) for lang in langs)
     print(f"characters sent: {az.chars} (cap {a.max_chars})")
     if az.capped:
         print(f"CAP REACHED: {az.capped} lines not sent; run again next month or raise --max-chars")

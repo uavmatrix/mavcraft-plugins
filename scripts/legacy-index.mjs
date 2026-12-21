@@ -25,6 +25,7 @@ export function newerThanLegacy(entry) {
   if (perm) return `permission ${perm}`;
   if ((m.map_layers ?? []).some((l) => l.live)) return "a live map layer";
   if ((m.settings ?? []).some((s) => !OLD_SETTING_KINDS.has(s.kind))) return "a secret setting";
+  if ((m.voices ?? []).length) return "a recorded voice";
   return null;
 }
 
