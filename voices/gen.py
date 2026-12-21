@@ -89,6 +89,7 @@ def phrase_list(mavcraft: Path, lang: str, app_name: str):
     for tpl in say.values():
         out += pieces(tpl)
     out += [str(n) for n in range(spec["numbers"]["to"] + 1)]
+    out += [str(n * 100) for n in range(1, spec["numbers"].get("hundreds", 0) + 1)]
     out += [str(n * 1000) for n in range(1, spec["numbers"]["thousands"] + 1)]
     out += list(words.values())
     if al.get("voicePoint"):
@@ -154,6 +155,17 @@ class Azure:
         raise RuntimeError("gave up after retries")
 
 
+KBPS = 32  # mono MP3; ~3-4 MB per language with silence trimmed
+
+
+def reencode(f: Path):
+    """Bring a clip made at another bitrate down to KBPS without asking Azure again."""
+    tmp = f.with_suffix(".tmp.mp3")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(f), "-ac", "1", "-ar", "24000",
+                    "-b:a", f"{KBPS}k", str(tmp)], check=True)
+    tmp.replace(f)
+
+
 def encode(src: Path, dst: Path):
     trim = (
         "silenceremove=start_periods=1:start_threshold=-50dB,areverse,"
@@ -161,7 +173,7 @@ def encode(src: Path, dst: Path):
         "afade=t=in:d=0.005,areverse,afade=t=in:d=0.01,areverse"
     )
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-af", trim,
-                    "-ac", "1", "-ar", "24000", "-b:a", "40k", str(dst)], check=True)
+                    "-ac", "1", "-ar", "24000", "-b:a", f"{KBPS}k", str(dst)], check=True)
 
 
 def build(az: Azure, mavcraft: Path, lang: str, out: Path, app_name: str, jobs: int):
@@ -171,6 +183,8 @@ def build(az: Azure, mavcraft: Path, lang: str, out: Path, app_name: str, jobs: 
     (pack / "clips").mkdir(parents=True, exist_ok=True)
     clips = {}
     todo = []
+    old = pack / "voice.json"
+    old_kbps = json.loads(old.read_text()).get("kbps", 40) if old.exists() else KBPS
     for t in texts:
         h = hashlib.sha1(f"{az.voice}|{locale}|{t}".encode()).hexdigest()[:16]
         f = f"clips/{h}.mp3"
@@ -195,9 +209,15 @@ def build(az: Azure, mavcraft: Path, lang: str, out: Path, app_name: str, jobs: 
     for f in (pack / "clips").glob("*.mp3"):
         if f"clips/{f.name}" not in keep:
             f.unlink()
+    if old_kbps != KBPS:  # older clips: re-encode locally, never resend to Azure
+        fresh = {str(d) for _, d in todo}
+        olds = [f for f in (pack / "clips").glob("*.mp3") if str(f) not in fresh]
+        with ThreadPoolExecutor(jobs) as ex:
+            list(ex.map(reencode, olds))
+        print(f"{lang}: re-encoded {len(olds)} clips at {KBPS} kbps")
     ok = {k: v for k, v in clips.items() if (pack / v).exists()}
     (pack / "voice.json").write_text(json.dumps(
-        {"format": 1, "lang": lang, "voice": az.voice, "name": "Ava", "clips": dict(sorted(ok.items()))},
+        {"format": 1, "lang": lang, "voice": az.voice, "name": "Ava", "kbps": KBPS, "clips": dict(sorted(ok.items()))},
         ensure_ascii=False, indent=0) + "\n")
     print(f"{lang}: {len(texts)} lines, {len(todo)} new, {len(errors)} failed")
     for e in errors[:10]:
