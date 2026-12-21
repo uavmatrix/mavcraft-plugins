@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 import urllib.error
@@ -104,11 +105,26 @@ def phrase_list(mavcraft: Path, lang: str, app_name: str):
 
 
 class Azure:
-    def __init__(self, key, region, voice):
+    def __init__(self, key, region, voice, max_chars):
         self.key, self.region, self.voice = key, region, voice
-        self.chars = 0
+        self.chars = 0  # characters reserved, counted before each line is sent
+        self.max_chars = max_chars
+        self.capped = 0  # lines skipped because the cap was reached
+        self.lock = threading.Lock()
+
+    def reserve(self, text) -> bool:
+        """Claim the line's characters against the run's cap before sending it.
+        A line that would go over is never sent, so a run can't exceed the cap."""
+        with self.lock:
+            if self.chars + len(text) > self.max_chars:
+                self.capped += 1
+                return False
+            self.chars += len(text)
+            return True
 
     def synth(self, text, locale, dst: Path):
+        if not self.reserve(text):
+            raise RuntimeError("character cap reached, not sent")
         ssml = (
             '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US">'
             f'<voice name="{self.voice}"><lang xml:lang="{locale}">{escape(text)}</lang></voice></speak>'
@@ -127,7 +143,6 @@ class Azure:
             try:
                 with urllib.request.urlopen(req, timeout=60) as r:
                     dst.write_bytes(r.read())
-                self.chars += len(text)
                 return
             except urllib.error.HTTPError as e:
                 if e.code not in (429, 500, 502, 503, 504):
@@ -206,6 +221,8 @@ def main():
     ap.add_argument("--voice", default=VOICE)
     ap.add_argument("--app-name", default="MavCraft GCS")
     ap.add_argument("--jobs", type=int, default=16)
+    ap.add_argument("--max-chars", type=int, default=400_000,
+                    help="hard cap on characters sent to Azure in one run; lines past it are skipped")
     ap.add_argument("--list", action="store_true", help="print the lines and character count only")
     a = ap.parse_args()
     langs = list(LOCALES) if a.langs == "all" else a.langs.split(",")
@@ -217,9 +234,11 @@ def main():
     key, region = os.environ.get("AZURE_SPEECH_KEY"), os.environ.get("AZURE_SPEECH_REGION")
     if not key or not region:
         sys.exit("AZURE_SPEECH_KEY and AZURE_SPEECH_REGION must be set")
-    az = Azure(key, region, a.voice)
+    az = Azure(key, region, a.voice, a.max_chars)
     failed = sum(build(az, a.mavcraft, lang, a.out, a.app_name, a.jobs) for lang in langs)
-    print(f"characters sent: {az.chars}")
+    print(f"characters sent: {az.chars} (cap {a.max_chars})")
+    if az.capped:
+        print(f"CAP REACHED: {az.capped} lines not sent; run again next month or raise --max-chars")
     if failed:
         sys.exit(f"{failed} lines failed")
 
