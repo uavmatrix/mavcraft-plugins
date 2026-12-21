@@ -79,9 +79,11 @@ Every connected vehicle: `[{ sysid, name, class, firmware, armed, sim, active, l
 
 ## Network (`net`)
 
-### `mavcraft.net.fetch(url)`
+### `mavcraft.net.fetch(url, opts)`
 
-A GET request that MavCraft makes for you, so there is no CORS. The URL must be https and its host must be listed in `[net] domains` in `plugin.toml`. Responses up to 2 MB.
+A request that MavCraft makes for you, so there is no CORS. The URL must be https and its host must be listed in `[net] domains` in `plugin.toml`. Redirects are not followed. Responses up to 2 MB.
+
+`opts` is optional: `{ method: "GET" | "POST", body, contentType }`. A POST body is a string of at most 64 KB, sent as `application/x-www-form-urlencoded` (the default) or `application/json`. Newer MavCraft only: check `typeof mavcraft.map.view === "function"` (added in the same version) before you rely on POST.
 
 ```js
 const r = await mavcraft.net.fetch("https://api.open-meteo.com/v1/forecast?latitude=59.9&longitude=10.7");
@@ -90,6 +92,14 @@ r.ok;            // true for 2xx
 r.contentType;   // "application/json"
 await r.json();  // or await r.text()
 ```
+
+```js
+const r = await mavcraft.net.fetch("https://example.com/search", { method: "POST", body: "q=ENOR" });
+```
+
+## Where the map looks (`map.view`)
+
+`await mavcraft.map.view()` gives `{ lat, lon, zoom, bounds }` for the middle of the main map, or `null` before a map has shown. Needs `map.layer`. Use it to work around where the pilot is looking when the drone has no position.
 
 ## Storage (`storage`)
 

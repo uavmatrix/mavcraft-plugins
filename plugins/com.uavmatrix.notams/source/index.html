@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="style.css" />
     <script src="_sdk/mavcraft.js"></script>
     <script src="notam.js"></script>
+    <script src="aerodromes.js"></script>
     <script src="strings.js"></script>
     <script src="main.js" defer></script>
   </head>
@@ -13,9 +14,13 @@
     <div id="app">
       <div class="top">
         <div id="filters" class="filters" role="tablist"></div>
+        <button type="button" id="where" class="where mc-chip"></button>
       </div>
-      <div id="strip" class="strip" aria-hidden="true"></div>
-      <div id="list" class="list"></div>
+      <div id="main">
+        <div id="strip" class="strip" aria-hidden="true"></div>
+        <div id="list" class="list"></div>
+      </div>
+      <div id="picker" class="picker" hidden></div>
       <div class="foot mc-dim" id="foot"></div>
     </div>
   </body>

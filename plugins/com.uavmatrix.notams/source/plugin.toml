@@ -7,13 +7,13 @@
 # gadget (index.html) lists them with a 24-hour strip.
 id = "com.uavmatrix.notams"
 name = "NOTAMs"
-version = "0.1.0"
+version = "0.2.0"
 api = 1
 mavcraft = ">=0.1"
 kind = "ui"
 author = "UAVmatrix"
 license = "MIT"
-description = "Live NOTAMs on every map, in Plan's airspace check and in Preflight. Worldwide with your own ICAO API key; UK NOTAMs free. For planning help only: always read the official NOTAMs."
+description = "Live NOTAMs on every map, in Plan's airspace check and in Preflight. Worldwide and free from the FAA NOTAM Search, no key needed; UK NOTAMs from NATS. Picks the nearby aerodromes and their FIR by itself. For planning help only: always read the official NOTAMs."
 category = "planning"
 source = "https://github.com/uavmatrix/mavcraft-plugins/tree/main/plugins/com.uavmatrix.notams/source"
 icon = "icon.svg"
@@ -22,7 +22,7 @@ service = "service.html"
 permissions = ["telemetry.read", "gadget", "net", "storage", "service", "map.layer", "plan.check", "preflight.item"]
 
 [net]
-domains = ["applications.icao.int", "pibs.nats.co.uk"]
+domains = ["notams.aim.faa.gov", "pibs.nats.co.uk"]
 
 [[gadgets]]
 id = "list"
@@ -55,16 +55,17 @@ name = "Preflight row"
 open = "drawer:preflight"
 
 [[settings]]
-id = "icao-key"
-kind = "secret"
-name = "ICAO API key"
-help = "From applications.icao.int (free account: 100 calls, then paid). Kept in the system keychain."
+id = "faa"
+kind = "toggle"
+name = "FAA NOTAM Search (worldwide)"
+help = "Free, no key. NOTAMs for every aerodrome and FIR with an ICAO code, from the US FAA."
+default = true
 
 [[settings]]
 id = "locations"
 kind = "text"
-name = "ICAO locations"
-help = "FIRs and aerodromes to ask for, such as ENOR, ENGM. Up to 20."
+name = "Extra locations"
+help = "More ICAO codes to always ask for, separated by commas or spaces, such as ENGM, ENOR. Easier: pick them in the NOTAMs gadget."
 max_len = 200
 
 [[settings]]
@@ -78,7 +79,7 @@ default = true
 id = "radius"
 kind = "number"
 name = "Distance"
-help = "NOTAMs this far from the drone or the route."
+help = "NOTAMs this far from the plan, the drone or the map."
 default = 30
 min = 5
 max = 200
@@ -89,7 +90,7 @@ unit = "km"
 id = "refresh"
 kind = "number"
 name = "Fetch every"
-help = "Each fetch uses one ICAO API call."
+help = "How often to ask again. Moving far fetches sooner."
 default = 60
 min = 10
 max = 240
@@ -98,225 +99,225 @@ unit = "min"
 
 [i18n.es]
 name = "NOTAM"
-description = "NOTAM en vivo en todos los mapas, en la comprobación del espacio aéreo de Plan y en Prevuelo. En todo el mundo con tu propia clave de la API de la OACI; los del Reino Unido, gratis. Solo ayuda a planificar: lee siempre los NOTAM oficiales."
+description = "NOTAM en vivo en todos los mapas, en la comprobación de espacio aéreo de Plan y en Preflight. Mundial y gratuito desde la búsqueda NOTAM de la FAA, sin clave; NOTAM de Reino Unido desde NATS. Elige por sí mismo los aeródromos cercanos y su FIR. Solo para ayudar a planificar: consulta siempre los NOTAM oficiales."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Actualizar NOTAM" }
 adds = { plan = "Comprobación del espacio aéreo en Plan", preflight = "Fila en Prevuelo" }
-settings = { "icao-key" = "Clave de la API de la OACI", locations = "Ubicaciones OACI", uk = "NOTAM del Reino Unido (NATS)", radius = "Distancia", refresh = "Actualizar cada" }
-settings_help = { "icao-key" = "De applications.icao.int (cuenta gratuita: 100 consultas, luego de pago). Se guarda en el llavero del sistema.", locations = "FIR y aeródromos a consultar, como ENOR, ENGM. Hasta 20.", uk = "Gratis, sin clave. Se leen cuando el dron o el plan están en el Reino Unido.", radius = "NOTAM a esta distancia del dron o de la ruta.", refresh = "Cada consulta usa una llamada a la API de la OACI." }
+settings = { faa = "Búsqueda NOTAM de la FAA (mundial)", locations = "Ubicaciones adicionales", uk = "NOTAM de Reino Unido (NATS)", radius = "Distancia", refresh = "Actualizar cada" }
+settings_help = { faa = "Gratis, sin clave. NOTAM de cada aeródromo y FIR con código OACI, de la FAA de EE. UU.", locations = "Más códigos OACI que consultar siempre, separados por comas o espacios, como ENGM, ENOR. Más fácil: elígelos en el panel de NOTAM.", uk = "Gratis, sin clave. Se lee cuando el dron o el plan están en Reino Unido.", radius = "NOTAM a esta distancia del plan, del dron o del mapa.", refresh = "Cada cuánto volver a consultar. Si te alejas mucho, se consulta antes." }
 
 [i18n.fr]
 name = "NOTAM"
-description = "NOTAM en direct sur toutes les cartes, dans la vérification de l'espace aérien de Plan et dans Prévol. Partout dans le monde avec votre propre clé API OACI ; ceux du Royaume-Uni gratuitement. Aide à la préparation seulement : lisez toujours les NOTAM officiels."
+description = "NOTAM en direct sur toutes les cartes, dans la vérification d'espace aérien de Plan et dans Preflight. Mondial et gratuit via la recherche NOTAM de la FAA, sans clé ; NOTAM du Royaume-Uni via NATS. Choisit seul les aérodromes proches et leur FIR. Aide à la planification uniquement : consultez toujours les NOTAM officiels."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Actualiser les NOTAM" }
 adds = { plan = "Vérification de l'espace aérien dans Plan", preflight = "Ligne dans Prévol" }
-settings = { "icao-key" = "Clé API OACI", locations = "Emplacements OACI", uk = "NOTAM du Royaume-Uni (NATS)", radius = "Distance", refresh = "Actualiser toutes les" }
-settings_help = { "icao-key" = "Sur applications.icao.int (compte gratuit : 100 appels, puis payant). Gardée dans le trousseau du système.", locations = "FIR et aérodromes à demander, comme ENOR, ENGM. Jusqu'à 20.", uk = "Gratuit, sans clé. Lus quand le drone ou le plan est au Royaume-Uni.", radius = "NOTAM à cette distance du drone ou de la route.", refresh = "Chaque actualisation utilise un appel à l'API OACI." }
+settings = { faa = "Recherche NOTAM de la FAA (mondiale)", locations = "Lieux supplémentaires", uk = "NOTAM du Royaume-Uni (NATS)", radius = "Distance", refresh = "Actualiser toutes les" }
+settings_help = { faa = "Gratuit, sans clé. NOTAM de chaque aérodrome et FIR avec un code OACI, de la FAA américaine.", locations = "Codes OACI supplémentaires à toujours interroger, séparés par des virgules ou des espaces, comme ENGM, ENOR. Plus simple : choisissez-les dans le gadget NOTAM.", uk = "Gratuit, sans clé. Consulté lorsque le drone ou le plan est au Royaume-Uni.", radius = "NOTAM à cette distance du plan, du drone ou de la carte.", refresh = "Fréquence de nouvelle interrogation. Un déplacement important déclenche une consultation plus tôt." }
 
 [i18n.de]
 name = "NOTAMs"
-description = "Aktuelle NOTAMs auf jeder Karte, in der Luftraumprüfung von Plan und im Vorflug-Check. Weltweit mit deinem eigenen ICAO-API-Schlüssel, für Großbritannien kostenlos. Nur eine Planungshilfe: Lies immer die offiziellen NOTAMs."
+description = "Live-NOTAMs auf jeder Karte, in der Luftraumprüfung von Plan und in Preflight. Weltweit und kostenlos über die FAA-NOTAM-Suche, ohne Schlüssel; NOTAMs für das Vereinigte Königreich von NATS. Wählt die nahen Flugplätze und deren FIR selbst aus. Nur als Planungshilfe: Lies immer die offiziellen NOTAMs."
 gadgets = { list = "NOTAMs" }
 commands = { refresh = "NOTAMs aktualisieren" }
 adds = { plan = "Luftraumprüfung in Plan", preflight = "Zeile im Vorflug-Check" }
-settings = { "icao-key" = "ICAO-API-Schlüssel", locations = "ICAO-Orte", uk = "NOTAMs für Großbritannien (NATS)", radius = "Entfernung", refresh = "Abrufen alle" }
-settings_help = { "icao-key" = "Von applications.icao.int (kostenloses Konto: 100 Abrufe, dann kostenpflichtig). Wird im Schlüsselbund des Systems gespeichert.", locations = "FIRs und Flugplätze, die abgefragt werden, z. B. ENOR, ENGM. Bis zu 20.", uk = "Kostenlos, ohne Schlüssel. Gelesen, wenn Drohne oder Plan in Großbritannien sind.", radius = "NOTAMs in dieser Entfernung von der Drohne oder der Route.", refresh = "Jeder Abruf kostet einen ICAO-API-Aufruf." }
+settings = { faa = "FAA-NOTAM-Suche (weltweit)", locations = "Zusätzliche Orte", uk = "NOTAMs Vereinigtes Königreich (NATS)", radius = "Entfernung", refresh = "Abrufen alle" }
+settings_help = { faa = "Kostenlos, ohne Schlüssel. NOTAMs für jeden Flugplatz und jedes FIR mit ICAO-Code, von der US-FAA.", locations = "Weitere ICAO-Codes, die immer abgefragt werden, durch Kommas oder Leerzeichen getrennt, z. B. ENGM, ENOR. Einfacher: im NOTAM-Gadget auswählen.", uk = "Kostenlos, ohne Schlüssel. Wird gelesen, wenn sich Drohne oder Plan im Vereinigten Königreich befinden.", radius = "NOTAMs in dieser Entfernung zum Plan, zur Drohne oder zur Karte.", refresh = "Wie oft erneut abgefragt wird. Bei großen Entfernungen wird früher abgefragt." }
 
 [i18n.it]
 name = "NOTAM"
-description = "NOTAM in tempo reale su ogni mappa, nel controllo dello spazio aereo di Plan e nel prevolo. In tutto il mondo con la tua chiave API ICAO; quelli del Regno Unito gratis. Solo un aiuto alla pianificazione: leggi sempre i NOTAM ufficiali."
+description = "NOTAM in tempo reale su ogni mappa, nel controllo dello spazio aereo di Plan e in Preflight. Mondiale e gratuito tramite la ricerca NOTAM della FAA, senza chiave; NOTAM del Regno Unito da NATS. Sceglie da solo gli aeroporti vicini e il loro FIR. Solo come supporto alla pianificazione: consulta sempre i NOTAM ufficiali."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Aggiorna i NOTAM" }
 adds = { plan = "Controllo dello spazio aereo in Plan", preflight = "Riga nel prevolo" }
-settings = { "icao-key" = "Chiave API ICAO", locations = "Località ICAO", uk = "NOTAM del Regno Unito (NATS)", radius = "Distanza", refresh = "Aggiorna ogni" }
-settings_help = { "icao-key" = "Da applications.icao.int (account gratuito: 100 chiamate, poi a pagamento). Tenuta nel portachiavi di sistema.", locations = "FIR e aeroporti da chiedere, come ENOR, ENGM. Fino a 20.", uk = "Gratis, senza chiave. Letti quando il drone o il piano sono nel Regno Unito.", radius = "NOTAM entro questa distanza dal drone o dalla rotta.", refresh = "Ogni aggiornamento usa una chiamata all'API ICAO." }
+settings = { faa = "Ricerca NOTAM FAA (mondiale)", locations = "Località extra", uk = "NOTAM del Regno Unito (NATS)", radius = "Distanza", refresh = "Aggiorna ogni" }
+settings_help = { faa = "Gratuito, senza chiave. NOTAM per ogni aeroporto e FIR con codice ICAO, dalla FAA statunitense.", locations = "Altri codici ICAO da richiedere sempre, separati da virgole o spazi, come ENGM, ENOR. Più semplice: sceglili nel gadget NOTAM.", uk = "Gratuito, senza chiave. Letto quando il drone o il piano si trova nel Regno Unito.", radius = "NOTAM a questa distanza dal piano, dal drone o dalla mappa.", refresh = "Ogni quanto richiedere di nuovo. Se ci si sposta molto, si richiede prima." }
 
 [i18n.nl]
 name = "NOTAM's"
-description = "Actuele NOTAM's op elke kaart, in de luchtruimcontrole van Plan en in de preflight. Wereldwijd met je eigen ICAO API-sleutel; die voor het VK gratis. Alleen een hulp bij het plannen: lees altijd de officiële NOTAM's."
+description = "Live NOTAM's op elke kaart, in de luchtruimcontrole van Plan en in Preflight. Wereldwijd en gratis via de FAA NOTAM-zoekdienst, zonder sleutel; UK NOTAM's via NATS. Kiest zelf de nabije luchthavens en hun FIR. Alleen als hulp bij het plannen: lees altijd de officiële NOTAM's."
 gadgets = { list = "NOTAM's" }
 commands = { refresh = "NOTAM's vernieuwen" }
 adds = { plan = "Luchtruimcontrole in Plan", preflight = "Regel in de preflight" }
-settings = { "icao-key" = "ICAO API-sleutel", locations = "ICAO-locaties", uk = "NOTAM's voor het VK (NATS)", radius = "Afstand", refresh = "Ophalen elke" }
-settings_help = { "icao-key" = "Van applications.icao.int (gratis account: 100 aanvragen, daarna betaald). Bewaard in de sleutelhanger van het systeem.", locations = "FIR's en vliegvelden om op te vragen, zoals ENOR, ENGM. Maximaal 20.", uk = "Gratis, zonder sleutel. Gelezen als de drone of het plan in het VK is.", radius = "NOTAM's binnen deze afstand van de drone of de route.", refresh = "Elke keer ophalen kost één ICAO API-aanvraag." }
+settings = { faa = "FAA NOTAM-zoekdienst (wereldwijd)", locations = "Extra locaties", uk = "UK NOTAM's (NATS)", radius = "Afstand", refresh = "Ophalen elke" }
+settings_help = { faa = "Gratis, zonder sleutel. NOTAM's voor elke luchthaven en FIR met een ICAO-code, van de Amerikaanse FAA.", locations = "Extra ICAO-codes die altijd opgevraagd worden, gescheiden door komma's of spaties, zoals ENGM, ENOR. Makkelijker: kies ze in de NOTAM-gadget.", uk = "Gratis, zonder sleutel. Wordt gelezen als de drone of het plan in het VK is.", radius = "NOTAM's op deze afstand van het plan, de drone of de kaart.", refresh = "Hoe vaak opnieuw opgevraagd wordt. Bij ver verplaatsen wordt eerder opgehaald." }
 
 [i18n.pl]
 name = "NOTAM"
-description = "Aktualne NOTAM na każdej mapie, w sprawdzaniu przestrzeni powietrznej w Planie i w liście przed lotem. Na całym świecie z własnym kluczem API ICAO; dla Wielkiej Brytanii za darmo. Tylko pomoc w planowaniu: zawsze czytaj oficjalne NOTAM."
+description = "Aktualne NOTAM-y na każdej mapie, w sprawdzaniu przestrzeni powietrznej w Plan i w Preflight. Na całym świecie i za darmo z wyszukiwarki NOTAM FAA, bez klucza; NOTAM-y UK z NATS. Samodzielnie wybiera pobliskie lotniska i ich FIR. Tylko jako pomoc w planowaniu: zawsze czytaj oficjalne NOTAM-y."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Odśwież NOTAM" }
 adds = { plan = "Sprawdzanie przestrzeni w Planie", preflight = "Wiersz w liście przed lotem" }
-settings = { "icao-key" = "Klucz API ICAO", locations = "Lokalizacje ICAO", uk = "NOTAM dla Wielkiej Brytanii (NATS)", radius = "Odległość", refresh = "Pobieraj co" }
-settings_help = { "icao-key" = "Z applications.icao.int (darmowe konto: 100 zapytań, potem płatne). Przechowywany w pęku kluczy systemu.", locations = "FIR i lotniska do sprawdzenia, np. ENOR, ENGM. Do 20.", uk = "Za darmo, bez klucza. Czytane, gdy dron lub plan jest w Wielkiej Brytanii.", radius = "NOTAM w tej odległości od drona lub trasy.", refresh = "Każde pobranie zużywa jedno zapytanie API ICAO." }
+settings = { faa = "Wyszukiwarka NOTAM FAA (na świecie)", locations = "Dodatkowe lokalizacje", uk = "NOTAM-y UK (NATS)", radius = "Odległość", refresh = "Pobieraj co" }
+settings_help = { faa = "Bezpłatnie, bez klucza. NOTAM-y dla każdego lotniska i FIR z kodem ICAO, z amerykańskiej FAA.", locations = "Dodatkowe kody ICAO, o które zawsze pytać, oddzielone przecinkami lub spacjami, np. ENGM, ENOR. Łatwiej: wybierz je w gadżecie NOTAM.", uk = "Bezpłatnie, bez klucza. Odczytywane, gdy dron lub plan znajduje się w UK.", radius = "NOTAM-y w tej odległości od planu, drona lub mapy.", refresh = "Jak często pytać ponownie. Przy dalekim przemieszczeniu pobiera się częściej." }
 
 [i18n.pt]
 name = "NOTAM"
-description = "NOTAM em tempo real em todos os mapas, na verificação do espaço aéreo do Plano e no pré-voo. No mundo inteiro com a sua chave da API da ICAO; os do Reino Unido de graça. Apenas uma ajuda ao planeamento: leia sempre os NOTAM oficiais."
+description = "NOTAM em tempo real em todos os mapas, na verificação do espaço aéreo do Plan e no Preflight. Mundial e gratuito pela pesquisa de NOTAM da FAA, sem chave; NOTAM do Reino Unido pela NATS. Escolhe sozinho os aeródromos próximos e o respetivo FIR. Apenas para apoio ao planeamento: consulte sempre os NOTAM oficiais."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Atualizar NOTAM" }
 adds = { plan = "Verificação do espaço aéreo no Plano", preflight = "Linha no pré-voo" }
-settings = { "icao-key" = "Chave da API da ICAO", locations = "Locais ICAO", uk = "NOTAM do Reino Unido (NATS)", radius = "Distância", refresh = "Obter a cada" }
-settings_help = { "icao-key" = "Em applications.icao.int (conta gratuita: 100 pedidos, depois pago). Guardada no porta-chaves do sistema.", locations = "FIR e aeródromos a consultar, como ENOR, ENGM. Até 20.", uk = "Grátis, sem chave. Lidos quando o drone ou o plano estão no Reino Unido.", radius = "NOTAM a esta distância do drone ou da rota.", refresh = "Cada pedido usa uma chamada à API da ICAO." }
+settings = { faa = "Pesquisa de NOTAM da FAA (mundial)", locations = "Locais extra", uk = "NOTAM do Reino Unido (NATS)", radius = "Distância", refresh = "Atualizar a cada" }
+settings_help = { faa = "Gratuito, sem chave. NOTAM de cada aeródromo e FIR com código OACI, da FAA dos EUA.", locations = "Mais códigos OACI a consultar sempre, separados por vírgulas ou espaços, como ENGM, ENOR. Mais fácil: escolha-os no gadget de NOTAM.", uk = "Gratuito, sem chave. Lido quando o drone ou o plano está no Reino Unido.", radius = "NOTAM a esta distância do plano, do drone ou do mapa.", refresh = "Com que frequência voltar a consultar. Se a distância for grande, consulta mais cedo." }
 
 [i18n.fi]
 name = "NOTAMit"
-description = "Ajantasaiset NOTAMit jokaisella kartalla, suunnittelun ilmatilatarkistuksessa ja esilentotarkistuksessa. Kaikkialla omalla ICAO API -avaimellasi; Iso-Britannian maksutta. Vain suunnittelun apu: lue aina viralliset NOTAMit."
+description = "Reaaliaikaiset NOTAM-tiedot jokaisella kartalla, Planin ilmatilatarkistuksessa ja Preflightissa. Maailmanlaajuiset ja ilmaiset FAA:n NOTAM-haulla, avainta ei tarvita; UK NOTAM -tiedot NATS:ilta. Valitsee lähellä olevat lentokentät ja niiden FIR-alueen itse. Vain suunnittelun apuna: lue aina viralliset NOTAM-tiedot."
 gadgets = { list = "NOTAMit" }
 commands = { refresh = "Päivitä NOTAMit" }
 adds = { plan = "Ilmatilatarkistus suunnittelussa", preflight = "Rivi esilentotarkistuksessa" }
-settings = { "icao-key" = "ICAO API -avain", locations = "ICAO-sijainnit", uk = "Iso-Britannian NOTAMit (NATS)", radius = "Etäisyys", refresh = "Hae joka" }
-settings_help = { "icao-key" = "Osoitteesta applications.icao.int (ilmainen tili: 100 hakua, sitten maksullinen). Säilytetään järjestelmän avainnipussa.", locations = "Kysyttävät FIRit ja lentopaikat, kuten ENOR, ENGM. Enintään 20.", uk = "Ilmainen, ei avainta. Luetaan, kun drooni tai suunnitelma on Iso-Britanniassa.", radius = "NOTAMit tämän etäisyyden sisällä droonista tai reitistä.", refresh = "Jokainen haku käyttää yhden ICAO API -kutsun." }
+settings = { faa = "FAA:n NOTAM-haku (maailmanlaajuinen)", locations = "Lisäsijainnit", uk = "UK NOTAM -tiedot (NATS)", radius = "Etäisyys", refresh = "Hae joka" }
+settings_help = { faa = "Ilmainen, ei avainta. NOTAM-tiedot jokaiselle ICAO-koodilliselle lentokentälle ja FIR-alueelle USA:n FAA:lta.", locations = "Lisää ICAO-koodeja, joista kysytään aina, pilkuilla tai välilyönneillä erotettuna, esim. ENGM, ENOR. Helpommin: valitse ne NOTAM-gadgetissa.", uk = "Ilmainen, ei avainta. Luetaan, kun drone tai suunnitelma on Isossa-Britanniassa.", radius = "NOTAM-tiedot tämän etäisyyden päässä suunnitelmasta, dronesta tai kartasta.", refresh = "Kuinka usein kysytään uudelleen. Kaukaa liikuttaessa haetaan aiemmin." }
 
 [i18n.ru]
 name = "NOTAM"
-description = "Актуальные NOTAM на всех картах, в проверке воздушного пространства в Плане и в предполётной проверке. По всему миру со своим ключом API ИКАО; для Великобритании бесплатно. Только помощь в планировании: всегда читайте официальные NOTAM."
+description = "Актуальные NOTAM на каждой карте, в проверке воздушного пространства в Plan и в Preflight. Для всего мира и бесплатно через поиск NOTAM FAA, ключ не нужен; NOTAM Великобритании от NATS. Сам подбирает ближайшие аэродромы и их FIR. Только для помощи в планировании: всегда читайте официальные NOTAM."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Обновить NOTAM" }
 adds = { plan = "Проверка пространства в Плане", preflight = "Строка в предполётной проверке" }
-settings = { "icao-key" = "Ключ API ИКАО", locations = "Пункты ИКАО", uk = "NOTAM Великобритании (NATS)", radius = "Расстояние", refresh = "Загружать каждые" }
-settings_help = { "icao-key" = "С applications.icao.int (бесплатный аккаунт: 100 запросов, затем платно). Хранится в связке ключей системы.", locations = "РПИ и аэродромы для запроса, например ENOR, ENGM. До 20.", uk = "Бесплатно, без ключа. Читаются, когда дрон или план в Великобритании.", radius = "NOTAM на таком расстоянии от дрона или маршрута.", refresh = "Каждая загрузка — один запрос к API ИКАО." }
+settings = { faa = "Поиск NOTAM FAA (по всему миру)", locations = "Дополнительные места", uk = "NOTAM Великобритании (NATS)", radius = "Расстояние", refresh = "Запрашивать каждые" }
+settings_help = { faa = "Бесплатно, без ключа. NOTAM для каждого аэродрома и FIR с кодом ИКАО от FAA США.", locations = "Дополнительные коды ИКАО, которые будут запрашиваться всегда, через запятую или пробел, например ENGM, ENOR. Проще: выберите их в гаджете NOTAM.", uk = "Бесплатно, без ключа. Запрашивается, когда дрон или план находится в Великобритании.", radius = "NOTAM на этом расстоянии от плана, дрона или карты.", refresh = "Как часто запрашивать снова. При большом перемещении запрос выполняется раньше." }
 
 [i18n.uk]
 name = "NOTAM"
-description = "Актуальні NOTAM на всіх картах, у перевірці повітряного простору в Плані та в передпольотній перевірці. По всьому світу з власним ключем API ІКАО; для Великої Британії безкоштовно. Лише допомога в плануванні: завжди читайте офіційні NOTAM."
+description = "Актуальні NOTAM на кожній карті, у перевірці повітряного простору в Plan і в Preflight. Для всього світу й безкоштовно через пошук NOTAM FAA, ключ не потрібен; NOTAM Великобританії від NATS. Сам обирає найближчі аеродроми та їхні FIR. Лише для допомоги в плануванні: завжди читайте офіційні NOTAM."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Оновити NOTAM" }
 adds = { plan = "Перевірка простору в Плані", preflight = "Рядок у передпольотній перевірці" }
-settings = { "icao-key" = "Ключ API ІКАО", locations = "Пункти ІКАО", uk = "NOTAM Великої Британії (NATS)", radius = "Відстань", refresh = "Завантажувати кожні" }
-settings_help = { "icao-key" = "З applications.icao.int (безкоштовний акаунт: 100 запитів, далі платно). Зберігається у в'язці ключів системи.", locations = "РПІ та аеродроми для запиту, наприклад ENOR, ENGM. До 20.", uk = "Безкоштовно, без ключа. Читаються, коли дрон або план у Великій Британії.", radius = "NOTAM на такій відстані від дрона або маршруту.", refresh = "Кожне завантаження — один запит до API ІКАО." }
+settings = { faa = "Пошук NOTAM FAA (у всьому світі)", locations = "Додаткові місця", uk = "NOTAM Великобританії (NATS)", radius = "Відстань", refresh = "Запитувати кожні" }
+settings_help = { faa = "Безкоштовно, без ключа. NOTAM для кожного аеродрому та FIR з кодом ІКАО від FAA США.", locations = "Додаткові коди ІКАО, які завжди запитувати, через коми або пробіли, наприклад ENGM, ENOR. Простіше: оберіть їх у гаджеті NOTAM.", uk = "Безкоштовно, без ключа. Зчитується, коли дрон або план у Великобританії.", radius = "NOTAM на цій відстані від плану, дрона чи карти.", refresh = "Як часто запитувати знову. Після великого переміщення запит виконується раніше." }
 
 [i18n.tr]
 name = "NOTAM'lar"
-description = "Her haritada, Plan'ın hava sahası kontrolünde ve uçuş öncesinde güncel NOTAM'lar. Kendi ICAO API anahtarınızla tüm dünyada; Birleşik Krallık'takiler ücretsiz. Yalnızca planlama yardımıdır: resmi NOTAM'ları her zaman okuyun."
+description = "Her haritada canlı NOTAM'lar; Plan'ın hava sahası kontrolünde ve Preflight'ta. FAA NOTAM Araması'ndan dünya geneli ve ücretsiz, anahtar gerekmez; İngiltere NOTAM'ları NATS'ten. Yakın havalimanlarını ve bunların FIR'lerini kendisi seçer. Yalnızca planlama yardımı içindir: her zaman resmi NOTAM'ları okuyun."
 gadgets = { list = "NOTAM'lar" }
 commands = { refresh = "NOTAM'ları yenile" }
 adds = { plan = "Plan'da hava sahası kontrolü", preflight = "Uçuş öncesi satırı" }
-settings = { "icao-key" = "ICAO API anahtarı", locations = "ICAO konumları", uk = "Birleşik Krallık NOTAM'ları (NATS)", radius = "Mesafe", refresh = "Şu aralıkla al" }
-settings_help = { "icao-key" = "applications.icao.int'ten (ücretsiz hesap: 100 çağrı, sonra ücretli). Sistem anahtarlığında tutulur.", locations = "Sorgulanacak FIR'ler ve havaalanları, ör. ENOR, ENGM. En fazla 20.", uk = "Ücretsiz, anahtarsız. Dron veya plan Birleşik Krallık'tayken okunur.", radius = "Drona veya rotaya bu mesafedeki NOTAM'lar.", refresh = "Her alma bir ICAO API çağrısı kullanır." }
+settings = { faa = "FAA NOTAM Araması (dünya geneli)", locations = "Ek konumlar", uk = "İngiltere NOTAM'ları (NATS)", radius = "Mesafe", refresh = "Şu sıklıkta getir" }
+settings_help = { faa = "Ücretsiz, anahtar gerekmez. ABD FAA'dan, ICAO kodu olan her havalimanı ve FIR için NOTAM'lar.", locations = "Her zaman sorulacak ek ICAO kodları; virgül veya boşlukla ayırın, ör. ENGM, ENOR. Daha kolayı: NOTAM gadget'ında seçin.", uk = "Ücretsiz, anahtar gerekmez. Dron veya plan İngiltere'deyken okunur.", radius = "Plandan, dronun veya haritanın bu mesafe içindeki NOTAM'ları.", refresh = "Ne sıklıkla yeniden sorulacağı. Uzağa gidildiğinde daha erken getirilir." }
 
 [i18n.hi]
 name = "NOTAM"
-description = "हर नक्शे पर, Plan की एयरस्पेस जाँच में और प्रीफ़्लाइट में लाइव NOTAM। अपनी ICAO API कुंजी से पूरी दुनिया में; UK के मुफ़्त। केवल योजना में मदद: हमेशा आधिकारिक NOTAM पढ़ें।"
+description = "हर मानचित्र पर लाइव NOTAM, Plan की हवाई क्षेत्र जाँच में और Preflight में। FAA NOTAM खोज से दुनिया भर में और मुफ़्त, कोई कुंजी नहीं चाहिए; UK NOTAM NATS से। पास के हवाई अड्डे और उनका FIR अपने-आप चुनता है। केवल योजना में मदद के लिए: हमेशा आधिकारिक NOTAM पढ़ें।"
 gadgets = { list = "NOTAM" }
 commands = { refresh = "NOTAM ताज़ा करें" }
 adds = { plan = "Plan में एयरस्पेस जाँच", preflight = "प्रीफ़्लाइट में पंक्ति" }
-settings = { "icao-key" = "ICAO API कुंजी", locations = "ICAO स्थान", uk = "UK के NOTAM (NATS)", radius = "दूरी", refresh = "हर इतने में लाएँ" }
-settings_help = { "icao-key" = "applications.icao.int से (मुफ़्त खाता: 100 कॉल, फिर सशुल्क)। सिस्टम कीचेन में रखी जाती है।", locations = "पूछने के लिए FIR और हवाई अड्डे, जैसे ENOR, ENGM। अधिकतम 20।", uk = "मुफ़्त, बिना कुंजी। जब ड्रोन या योजना UK में हो तब पढ़े जाते हैं।", radius = "ड्रोन या मार्ग से इतनी दूरी तक के NOTAM।", refresh = "हर बार लाने में एक ICAO API कॉल लगती है।" }
+settings = { faa = "FAA NOTAM खोज (दुनिया भर)", locations = "अतिरिक्त स्थान", uk = "UK NOTAM (NATS)", radius = "दूरी", refresh = "हर बार लाएँ" }
+settings_help = { faa = "मुफ़्त, कोई कुंजी नहीं। अमेरिकी FAA से, ICAO कोड वाले हर हवाई अड्डे और FIR के NOTAM।", locations = "और ICAO कोड जिन्हें हमेशा पूछना है, कॉमा या स्पेस से अलग करें, जैसे ENGM, ENOR। आसान तरीका: NOTAM गैजेट में चुनें।", uk = "मुफ़्त, कोई कुंजी नहीं। जब ड्रोन या प्लान UK में हो तब पढ़े जाते हैं।", radius = "प्लान, ड्रोन या मानचित्र से इतनी दूरी के NOTAM।", refresh = "कितनी बार फिर से पूछना है। दूर जाने पर जल्दी लाए जाते हैं।" }
 
 [i18n.th]
 name = "NOTAM"
-description = "NOTAM สดบนทุกแผนที่ ในการตรวจห้วงอากาศของ Plan และในการตรวจก่อนบิน ทั่วโลกด้วยคีย์ ICAO API ของคุณเอง ส่วนของสหราชอาณาจักรฟรี ใช้ช่วยวางแผนเท่านั้น: อ่าน NOTAM ทางการเสมอ"
+description = "NOTAM แบบเรียลไทม์บนทุกแผนที่ ในการตรวจน่านฟ้าของ Plan และใน Preflight ครอบคลุมทั่วโลกและฟรีผ่านการค้นหา NOTAM ของ FAA ไม่ต้องใช้คีย์; NOTAM ของสหราชอาณาจักรจาก NATS เลือกสนามบินใกล้เคียงและ FIR ของสนามบินนั้นเองโดยอัตโนมัติ ใช้เพื่อช่วยวางแผนเท่านั้น ควรอ่าน NOTAM อย่างเป็นทางการเสมอ"
 gadgets = { list = "NOTAM" }
 commands = { refresh = "รีเฟรช NOTAM" }
 adds = { plan = "การตรวจห้วงอากาศใน Plan", preflight = "แถวในการตรวจก่อนบิน" }
-settings = { "icao-key" = "คีย์ ICAO API", locations = "ตำแหน่ง ICAO", uk = "NOTAM สหราชอาณาจักร (NATS)", radius = "ระยะทาง", refresh = "ดึงทุก" }
-settings_help = { "icao-key" = "จาก applications.icao.int (บัญชีฟรี: 100 ครั้ง จากนั้นเสียเงิน) เก็บในพวงกุญแจของระบบ", locations = "FIR และสนามบินที่จะขอ เช่น ENOR, ENGM สูงสุด 20", uk = "ฟรี ไม่ต้องใช้คีย์ อ่านเมื่อโดรนหรือแผนอยู่ในสหราชอาณาจักร", radius = "NOTAM ในระยะนี้จากโดรนหรือเส้นทาง", refresh = "การดึงแต่ละครั้งใช้ ICAO API หนึ่งครั้ง" }
+settings = { faa = "การค้นหา NOTAM ของ FAA (ทั่วโลก)", locations = "ตำแหน่งเพิ่มเติม", uk = "NOTAM ของสหราชอาณาจักร (NATS)", radius = "ระยะทาง", refresh = "ดึงข้อมูลทุก" }
+settings_help = { faa = "ฟรี ไม่ต้องใช้คีย์ NOTAM ของทุกสนามบินและ FIR ที่มีรหัส ICAO จาก FAA ของสหรัฐฯ", locations = "รหัส ICAO เพิ่มเติมที่จะถามเสมอ คั่นด้วยเครื่องหมายจุลภาคหรือเว้นวรรค เช่น ENGM, ENOR ง่ายกว่า: เลือกในแกดเจ็ต NOTAM", uk = "ฟรี ไม่ต้องใช้คีย์ อ่านเมื่อโดรนหรือแผนอยู่ในสหราชอาณาจักร", radius = "NOTAM ที่อยู่ห่างจากแผน โดรน หรือแผนที่ในระยะนี้", refresh = "ถามใหม่บ่อยแค่ไหน เมื่อย้ายไปไกลจะดึงข้อมูลเร็วขึ้น" }
 
 [i18n.vi]
 name = "NOTAM"
-description = "NOTAM trực tiếp trên mọi bản đồ, trong kiểm tra vùng trời của Plan và trong kiểm tra trước bay. Toàn thế giới với khóa API ICAO của bạn; của Vương quốc Anh miễn phí. Chỉ hỗ trợ lập kế hoạch: luôn đọc NOTAM chính thức."
+description = "NOTAM trực tiếp trên mọi bản đồ, trong kiểm tra vùng trời của Plan và trong Preflight. Toàn cầu và miễn phí qua FAA NOTAM Search, không cần khóa; NOTAM Anh từ NATS. Tự chọn các sân bay gần đó và FIR của chúng. Chỉ hỗ trợ lập kế hoạch: luôn đọc NOTAM chính thức."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Làm mới NOTAM" }
 adds = { plan = "Kiểm tra vùng trời trong Plan", preflight = "Dòng trong kiểm tra trước bay" }
-settings = { "icao-key" = "Khóa API ICAO", locations = "Vị trí ICAO", uk = "NOTAM Vương quốc Anh (NATS)", radius = "Khoảng cách", refresh = "Lấy mỗi" }
-settings_help = { "icao-key" = "Từ applications.icao.int (tài khoản miễn phí: 100 lượt, sau đó trả phí). Lưu trong chuỗi khóa của hệ thống.", locations = "Các FIR và sân bay cần hỏi, như ENOR, ENGM. Tối đa 20.", uk = "Miễn phí, không cần khóa. Được đọc khi drone hoặc kế hoạch ở Vương quốc Anh.", radius = "NOTAM trong khoảng cách này tính từ drone hoặc tuyến bay.", refresh = "Mỗi lần lấy dùng một lượt gọi API ICAO." }
+settings = { faa = "FAA NOTAM Search (toàn cầu)", locations = "Vị trí bổ sung", uk = "NOTAM Anh (NATS)", radius = "Khoảng cách", refresh = "Tải mỗi" }
+settings_help = { faa = "Miễn phí, không cần khóa. NOTAM cho mọi sân bay và FIR có mã ICAO, từ FAA Hoa Kỳ.", locations = "Các mã ICAO khác luôn cần hỏi, cách nhau bằng dấu phẩy hoặc khoảng trắng, ví dụ ENGM, ENOR. Dễ hơn: chọn trong tiện ích NOTAM.", uk = "Miễn phí, không cần khóa. Được đọc khi drone hoặc kế hoạch ở Anh.", radius = "NOTAM trong khoảng cách này tính từ kế hoạch, drone hoặc bản đồ.", refresh = "Hỏi lại sau bao lâu. Khi di chuyển xa, dữ liệu sẽ được tải sớm hơn." }
 
 [i18n.id]
 name = "NOTAM"
-description = "NOTAM langsung di setiap peta, di pemeriksaan ruang udara Plan, dan di Prapenerbangan. Seluruh dunia dengan kunci API ICAO Anda sendiri; NOTAM Inggris gratis. Hanya bantuan perencanaan: selalu baca NOTAM resmi."
+description = "NOTAM langsung di setiap peta, dalam pemeriksaan ruang udara Plan dan di Preflight. Seluruh dunia dan gratis dari FAA NOTAM Search, tanpa kunci; NOTAM UK dari NATS. Memilih bandara terdekat dan FIR-nya sendiri. Hanya untuk bantuan perencanaan: selalu baca NOTAM resmi."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Segarkan NOTAM" }
 adds = { plan = "Pemeriksaan ruang udara di Plan", preflight = "Baris di Prapenerbangan" }
-settings = { "icao-key" = "Kunci API ICAO", locations = "Lokasi ICAO", uk = "NOTAM Inggris (NATS)", radius = "Jarak", refresh = "Ambil setiap" }
-settings_help = { "icao-key" = "Dari applications.icao.int (akun gratis: 100 panggilan, lalu berbayar). Disimpan di gantungan kunci sistem.", locations = "FIR dan bandara yang diminta, seperti ENOR, ENGM. Hingga 20.", uk = "Gratis, tanpa kunci. Dibaca saat drone atau rencana ada di Inggris.", radius = "NOTAM sejauh ini dari drone atau rute.", refresh = "Setiap pengambilan memakai satu panggilan API ICAO." }
+settings = { faa = "FAA NOTAM Search (seluruh dunia)", locations = "Lokasi tambahan", uk = "NOTAM UK (NATS)", radius = "Jarak", refresh = "Ambil setiap" }
+settings_help = { faa = "Gratis, tanpa kunci. NOTAM untuk setiap bandara dan FIR dengan kode ICAO, dari FAA AS.", locations = "Kode ICAO tambahan yang selalu ditanyakan, dipisahkan koma atau spasi, misalnya ENGM, ENOR. Lebih mudah: pilih di gadget NOTAM.", uk = "Gratis, tanpa kunci. Dibaca saat drone atau rencana berada di UK.", radius = "NOTAM dalam jarak ini dari rencana, drone, atau peta.", refresh = "Seberapa sering meminta ulang. Jika berpindah jauh, data diambil lebih cepat." }
 
 [i18n.ms]
 name = "NOTAM"
-description = "NOTAM langsung pada setiap peta, dalam semakan ruang udara Plan dan dalam Prapenerbangan. Seluruh dunia dengan kunci API ICAO anda sendiri; NOTAM UK percuma. Bantuan perancangan sahaja: sentiasa baca NOTAM rasmi."
+description = "NOTAM langsung pada setiap peta, dalam semakan ruang udara Plan dan dalam Preflight. Seluruh dunia dan percuma daripada FAA NOTAM Search, tiada kunci diperlukan; NOTAM UK daripada NATS. Memilih lapangan terbang berdekatan dan FIR mereka sendiri. Untuk bantuan perancangan sahaja: sentiasa baca NOTAM rasmi."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Segarkan NOTAM" }
 adds = { plan = "Semakan ruang udara dalam Plan", preflight = "Baris dalam Prapenerbangan" }
-settings = { "icao-key" = "Kunci API ICAO", locations = "Lokasi ICAO", uk = "NOTAM UK (NATS)", radius = "Jarak", refresh = "Ambil setiap" }
-settings_help = { "icao-key" = "Daripada applications.icao.int (akaun percuma: 100 panggilan, kemudian berbayar). Disimpan dalam rantai kunci sistem.", locations = "FIR dan lapangan terbang untuk ditanya, seperti ENOR, ENGM. Sehingga 20.", uk = "Percuma, tanpa kunci. Dibaca apabila dron atau pelan berada di UK.", radius = "NOTAM sejauh ini dari dron atau laluan.", refresh = "Setiap pengambilan menggunakan satu panggilan API ICAO." }
+settings = { faa = "FAA NOTAM Search (seluruh dunia)", locations = "Lokasi tambahan", uk = "NOTAM UK (NATS)", radius = "Jarak", refresh = "Ambil setiap" }
+settings_help = { faa = "Percuma, tiada kunci. NOTAM untuk setiap lapangan terbang dan FIR dengan kod ICAO, daripada FAA AS.", locations = "Lagi kod ICAO yang sentiasa ditanya, dipisahkan dengan koma atau ruang, seperti ENGM, ENOR. Lebih mudah: pilih dalam gajet NOTAM.", uk = "Percuma, tiada kunci. Dibaca apabila dron atau pelan berada di UK.", radius = "NOTAM dalam jarak ini dari pelan, dron atau peta.", refresh = "Kekerapan untuk bertanya semula. Apabila bergerak jauh, ia diambil lebih awal." }
 
 [i18n.fil]
 name = "Mga NOTAM"
-description = "Live na NOTAM sa bawat mapa, sa airspace check ng Plan at sa Preflight. Sa buong mundo gamit ang sarili mong ICAO API key; libre ang sa UK. Tulong lang sa pagpaplano: laging basahin ang opisyal na mga NOTAM."
+description = "Live na NOTAMs sa bawat mapa, sa airspace check ng Plan at sa Preflight. Buong mundo at libre mula sa FAA NOTAM Search, walang kailangang key; UK NOTAMs mula sa NATS. Awtomatikong pinipili ang mga kalapit na aerodrome at ang kanilang FIR. Pang-tulong lamang sa pagpaplano: laging basahin ang opisyal na NOTAMs."
 gadgets = { list = "Mga NOTAM" }
 commands = { refresh = "I-refresh ang mga NOTAM" }
 adds = { plan = "Airspace check sa Plan", preflight = "Row sa Preflight" }
-settings = { "icao-key" = "ICAO API key", locations = "Mga lokasyon ng ICAO", uk = "Mga NOTAM ng UK (NATS)", radius = "Layo", refresh = "Kunin tuwing" }
-settings_help = { "icao-key" = "Mula sa applications.icao.int (libreng account: 100 call, pagkatapos ay may bayad). Nakatago sa keychain ng system.", locations = "Mga FIR at paliparan na itatanong, gaya ng ENOR, ENGM. Hanggang 20.", uk = "Libre, walang key. Binabasa kapag nasa UK ang drone o ang plano.", radius = "Mga NOTAM sa layong ito mula sa drone o ruta.", refresh = "Bawat pagkuha ay gumagamit ng isang ICAO API call." }
+settings = { faa = "FAA NOTAM Search (buong mundo)", locations = "Dagdag na lokasyon", uk = "UK NOTAMs (NATS)", radius = "Distansya", refresh = "Kunin tuwing" }
+settings_help = { faa = "Libre, walang key. NOTAMs para sa bawat aerodrome at FIR na may ICAO code, mula sa US FAA.", locations = "Mga karagdagang ICAO code na laging hihingin, pinaghihiwalay ng kuwit o espasyo, gaya ng ENGM, ENOR. Mas madali: piliin sila sa NOTAMs gadget.", uk = "Libre, walang key. Binabasa kapag nasa UK ang drone o plano.", radius = "Mga NOTAM na ganito kalayo mula sa plano, drone o mapa.", refresh = "Gaano kadalas muling hihingin. Kapag malayo ang nalipatan, mas maagang kukunin." }
 
 [i18n.ja]
 name = "NOTAM"
-description = "すべての地図、Planの空域チェック、プリフライトにリアルタイムのNOTAMを表示。自分のICAO APIキーで全世界、英国は無料。計画の補助のみ: 必ず公式のNOTAMを確認してください。"
+description = "すべての地図、Planの空域チェック、Preflightでライブ NOTAM を表示します。FAA NOTAM検索から世界中を無料で、キーは不要。UK NOTAMはNATSから。近くの空港とそのFIRを自動で選びます。計画の補助専用です。必ず公式のNOTAMを確認してください。"
 gadgets = { list = "NOTAM" }
 commands = { refresh = "NOTAMを更新" }
 adds = { plan = "Planの空域チェック", preflight = "プリフライトの行" }
-settings = { "icao-key" = "ICAO APIキー", locations = "ICAO地点", uk = "英国のNOTAM（NATS）", radius = "距離", refresh = "取得間隔" }
-settings_help = { "icao-key" = "applications.icao.intで取得（無料アカウント: 100回、その後有料）。システムのキーチェーンに保存されます。", locations = "問い合わせるFIRと飛行場（例: ENOR, ENGM）。最大20。", uk = "無料、キー不要。ドローンまたは計画が英国にあるときに読み込みます。", radius = "ドローンまたはルートからこの距離内のNOTAM。", refresh = "取得ごとにICAO APIを1回使用します。" }
+settings = { faa = "FAA NOTAM検索（全世界）", locations = "追加の場所", uk = "UK NOTAM（NATS）", radius = "距離", refresh = "取得間隔" }
+settings_help = { faa = "無料、キー不要。ICAOコードのある空港とFIRのNOTAMを米国FAAから取得します。", locations = "常に照会する追加のICAOコード。カンマまたはスペースで区切ります（例: ENGM, ENOR）。より簡単: NOTAMガジェットで選択。", uk = "無料、キー不要。ドローンまたはプランが英国にあるときに取得します。", radius = "プラン、ドローン、または地図からこの距離内のNOTAM。", refresh = "再照会する頻度。遠くへ移動すると早めに取得します。" }
 
 [i18n.ko]
 name = "NOTAM"
-description = "모든 지도, Plan의 공역 확인, 비행 전 점검에 실시간 NOTAM. 자신의 ICAO API 키로 전 세계, 영국은 무료. 계획 보조용일 뿐입니다: 항상 공식 NOTAM을 확인하세요."
+description = "모든 지도, Plan의 공역 확인, Preflight에서 실시간 NOTAM을 표시합니다. FAA NOTAM 검색을 통해 전 세계에서 무료로, 키 없이 사용할 수 있습니다. UK NOTAM은 NATS에서 가져옵니다. 가까운 공항과 해당 FIR을 자동으로 고릅니다. 계획 참고용으로만 사용하고, 항상 공식 NOTAM을 확인하세요."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "NOTAM 새로 고침" }
 adds = { plan = "Plan의 공역 확인", preflight = "비행 전 점검 행" }
-settings = { "icao-key" = "ICAO API 키", locations = "ICAO 위치", uk = "영국 NOTAM(NATS)", radius = "거리", refresh = "가져오기 간격" }
-settings_help = { "icao-key" = "applications.icao.int에서 발급(무료 계정: 100회, 이후 유료). 시스템 키체인에 보관됩니다.", locations = "조회할 FIR과 비행장(예: ENOR, ENGM). 최대 20개.", uk = "무료, 키 불필요. 드론이나 계획이 영국에 있을 때 읽습니다.", radius = "드론이나 경로에서 이 거리 안의 NOTAM.", refresh = "가져올 때마다 ICAO API를 한 번 사용합니다." }
+settings = { faa = "FAA NOTAM 검색 (전 세계)", locations = "추가 위치", uk = "UK NOTAM (NATS)", radius = "거리", refresh = "다음 주기로 가져오기" }
+settings_help = { faa = "무료, 키 불필요. ICAO 코드가 있는 모든 공항과 FIR의 NOTAM을 미국 FAA에서 가져옵니다.", locations = "항상 조회할 추가 ICAO 코드. 쉼표나 공백으로 구분 (예: ENGM, ENOR). 더 간단하게는 NOTAM 가젯에서 고르세요.", uk = "무료, 키 불필요. 드론이나 계획이 영국에 있을 때 가져옵니다.", radius = "계획, 드론 또는 지도에서 이 거리 안의 NOTAM.", refresh = "다시 조회하는 주기. 멀리 이동하면 더 빨리 가져옵니다." }
 
 [i18n.sv]
 name = "NOTAM"
-description = "Aktuella NOTAM på varje karta, i Plans luftrumskontroll och i förflygningskontrollen. Över hela världen med din egen ICAO API-nyckel; Storbritanniens gratis. Bara ett planeringsstöd: läs alltid de officiella NOTAM."
+description = "Aktuella NOTAM på varje karta, i Plans luftrumskontroll och i Preflight. Världen över och gratis via FAA NOTAM-sökning, ingen nyckel krävs; UK NOTAM från NATS. Väljer själv närliggande flygplatser och deras FIR. Endast som planeringshjälp: läs alltid de officiella NOTAM."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Uppdatera NOTAM" }
 adds = { plan = "Luftrumskontroll i Plan", preflight = "Rad i förflygningskontrollen" }
-settings = { "icao-key" = "ICAO API-nyckel", locations = "ICAO-platser", uk = "NOTAM för Storbritannien (NATS)", radius = "Avstånd", refresh = "Hämta var" }
-settings_help = { "icao-key" = "Från applications.icao.int (gratiskonto: 100 anrop, sedan betalt). Sparas i systemets nyckelring.", locations = "FIR och flygplatser att fråga efter, till exempel ENOR, ENGM. Upp till 20.", uk = "Gratis, ingen nyckel. Läses när drönaren eller planen är i Storbritannien.", radius = "NOTAM inom detta avstånd från drönaren eller rutten.", refresh = "Varje hämtning använder ett ICAO API-anrop." }
+settings = { faa = "FAA NOTAM-sökning (världen)", locations = "Extra platser", uk = "UK NOTAM (NATS)", radius = "Avstånd", refresh = "Hämta var" }
+settings_help = { faa = "Gratis, ingen nyckel. NOTAM för varje flygplats och FIR med ICAO-kod, från USA:s FAA.", locations = "Fler ICAO-koder att alltid fråga efter, åtskilda med kommatecken eller mellanslag, till exempel ENGM, ENOR. Enklare: välj dem i NOTAM-gadgeten.", uk = "Gratis, ingen nyckel. Läses när dronen eller planen är i Storbritannien.", radius = "NOTAM inom detta avstånd från planen, dronen eller kartan.", refresh = "Hur ofta man frågar igen. Vid lång förflyttning hämtas tidigare." }
 
 [i18n.da]
 name = "NOTAM"
-description = "Aktuelle NOTAM på alle kort, i Plans luftrumstjek og i preflight. I hele verden med din egen ICAO API-nøgle; Storbritanniens gratis. Kun en planlægningshjælp: læs altid de officielle NOTAM."
+description = "Live NOTAM'er på alle kort, i Plans luftrumstjek og i Preflight. Verdensdækkende og gratis via FAA NOTAM-søgning, ingen nøgle nødvendig; UK NOTAM'er fra NATS. Vælger selv de nærliggende lufthavne og deres FIR. Kun til planlægningshjælp: læs altid de officielle NOTAM'er."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Opdater NOTAM" }
 adds = { plan = "Luftrumstjek i Plan", preflight = "Linje i preflight" }
-settings = { "icao-key" = "ICAO API-nøgle", locations = "ICAO-steder", uk = "NOTAM for Storbritannien (NATS)", radius = "Afstand", refresh = "Hent hver" }
-settings_help = { "icao-key" = "Fra applications.icao.int (gratis konto: 100 kald, derefter betalt). Gemmes i systemets nøglering.", locations = "FIR'er og flyvepladser at spørge efter, fx ENOR, ENGM. Op til 20.", uk = "Gratis, ingen nøgle. Læses når dronen eller planen er i Storbritannien.", radius = "NOTAM inden for denne afstand fra dronen eller ruten.", refresh = "Hver hentning bruger ét ICAO API-kald." }
+settings = { faa = "FAA NOTAM-søgning (verden)", locations = "Ekstra lokationer", uk = "UK NOTAM'er (NATS)", radius = "Afstand", refresh = "Hent hver" }
+settings_help = { faa = "Gratis, ingen nøgle. NOTAM'er for hver lufthavn og FIR med ICAO-kode, fra USA's FAA.", locations = "Flere ICAO-koder, der altid skal spørges efter, adskilt med kommaer eller mellemrum, f.eks. ENGM, ENOR. Nemmere: vælg dem i NOTAM-gadgetten.", uk = "Gratis, ingen nøgle. Læses, når dronen eller planen er i Storbritannien.", radius = "NOTAM'er inden for denne afstand fra planen, dronen eller kortet.", refresh = "Hvor ofte der spørges igen. Ved længere flytninger hentes tidligere." }
 
 [i18n.cs]
 name = "NOTAM"
-description = "Aktuální NOTAM na každé mapě, v kontrole vzdušného prostoru v Plánu a v předletové kontrole. Po celém světě s vlastním klíčem API ICAO; pro Spojené království zdarma. Jen pomoc při plánování: vždy čtěte oficiální NOTAM."
+description = "Živé NOTAMy na každé mapě, v kontrole vzdušného prostoru v Plan a v Preflight. Celosvětově a zdarma přes vyhledávání NOTAM FAA, bez klíče; UK NOTAMy z NATS. Sama vybírá blízká letiště a jejich FIR. Pouze jako pomůcka při plánování: vždy čtěte oficiální NOTAMy."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "Obnovit NOTAM" }
 adds = { plan = "Kontrola prostoru v Plánu", preflight = "Řádek v předletové kontrole" }
-settings = { "icao-key" = "Klíč API ICAO", locations = "Místa ICAO", uk = "NOTAM Spojeného království (NATS)", radius = "Vzdálenost", refresh = "Stahovat každých" }
-settings_help = { "icao-key" = "Z applications.icao.int (bezplatný účet: 100 volání, pak placené). Uložen v klíčence systému.", locations = "FIR a letiště k dotazu, např. ENOR, ENGM. Až 20.", uk = "Zdarma, bez klíče. Čtou se, když je dron nebo plán ve Spojeném království.", radius = "NOTAM do této vzdálenosti od dronu nebo trasy.", refresh = "Každé stažení spotřebuje jedno volání API ICAO." }
+settings = { faa = "Vyhledávání NOTAM FAA (celosvětově)", locations = "Další lokality", uk = "UK NOTAMy (NATS)", radius = "Vzdálenost", refresh = "Načítat každých" }
+settings_help = { faa = "Zdarma, bez klíče. NOTAMy pro každé letiště a FIR s kódem ICAO od americké FAA.", locations = "Další kódy ICAO, na které se má vždy dotazovat, oddělené čárkami nebo mezerami, např. ENGM, ENOR. Snazší: vyberte je v gadgetu NOTAM.", uk = "Zdarma, bez klíče. Načítá se, když je dron nebo plán ve Velké Británii.", radius = "NOTAMy v této vzdálenosti od plánu, dronu nebo mapy.", refresh = "Jak často se znovu dotazovat. Při velkém přesunu se načte dříve." }
 
 [i18n.he]
 name = "NOTAM"
-description = "NOTAM עדכניים בכל מפה, בבדיקת המרחב האווירי של Plan ובבדיקה לפני טיסה. בכל העולם עם מפתח ה-API של ICAO שלכם; של בריטניה בחינם. עזרה בתכנון בלבד: קראו תמיד את ה-NOTAM הרשמיים."
+description = "NOTAM בזמן אמת על כל מפה, בבדיקת מרחב האוויר של Plan וב-Preflight. עולמי וחינמי מ-FAA NOTAM Search, בלי צורך במפתח; NOTAM של בריטניה מ-NATS. בוחר לבד את שדות התעופה הקרובים ואת ה-FIR שלהם. לעזרה בתכנון בלבד: קרא תמיד את ה-NOTAM הרשמיים."
 gadgets = { list = "NOTAM" }
 commands = { refresh = "רענון NOTAM" }
 adds = { plan = "בדיקת מרחב אווירי ב-Plan", preflight = "שורה בבדיקה לפני טיסה" }
-settings = { "icao-key" = "מפתח API של ICAO", locations = "מיקומי ICAO", uk = "NOTAM של בריטניה (NATS)", radius = "מרחק", refresh = "הבאה כל" }
-settings_help = { "icao-key" = "מ-applications.icao.int (חשבון חינמי: 100 קריאות, ואז בתשלום). נשמר במחזיק המפתחות של המערכת.", locations = "אזורי FIR ושדות תעופה לבקש, כמו ENOR, ENGM. עד 20.", uk = "חינם, בלי מפתח. נקראים כשהרחפן או התוכנית בבריטניה.", radius = "NOTAM במרחק הזה מהרחפן או מהמסלול.", refresh = "כל הבאה משתמשת בקריאת API אחת של ICAO." }
+settings = { faa = "FAA NOTAM Search (עולמי)", locations = "מיקומים נוספים", uk = "NOTAM בריטניה (NATS)", radius = "מרחק", refresh = "אחזר כל" }
+settings_help = { faa = "חינם, בלי מפתח. NOTAM לכל שדה תעופה ול-FIR עם קוד ICAO, מ-FAA של ארה״ב.", locations = "קודי ICAO נוספים שתמיד יישאלו, מופרדים בפסיקים או ברווחים, כמו ENGM, ENOR. הדרך הקלה: בחר אותם בגאדג׳ט ה-NOTAM.", uk = "חינם, בלי מפתח. נקרא כשהרחפן או התוכנית בבריטניה.", radius = "NOTAM במרחק הזה מהתוכנית, מהרחפן או מהמפה.", refresh = "באיזו תדירות לשאול שוב. במעבר למרחק גדול, מאחזרים מוקדם יותר." }
 
 [i18n."zh-Hans"]
 name = "NOTAM"
-description = "在所有地图、Plan 的空域检查和飞行前检查中显示实时 NOTAM。使用你自己的 ICAO API 密钥覆盖全球；英国的免费。仅供规划参考：请务必阅读官方 NOTAM。"
+description = "在每张地图上、Plan 的空域检查和 Preflight 中显示实时 NOTAM。通过 FAA NOTAM 搜索提供全球免费服务，无需密钥；英国 NOTAM 来自 NATS。自动选择附近的机场及其 FIR。仅供规划参考：请始终查阅官方 NOTAM。"
 gadgets = { list = "NOTAM" }
 commands = { refresh = "刷新 NOTAM" }
 adds = { plan = "Plan 中的空域检查", preflight = "飞行前检查中的一行" }
-settings = { "icao-key" = "ICAO API 密钥", locations = "ICAO 地点", uk = "英国 NOTAM（NATS）", radius = "距离", refresh = "获取间隔" }
-settings_help = { "icao-key" = "来自 applications.icao.int（免费账户：100 次调用，之后收费）。保存在系统钥匙串中。", locations = "要查询的 FIR 和机场，例如 ENOR、ENGM。最多 20 个。", uk = "免费，无需密钥。无人机或计划在英国时读取。", radius = "距无人机或航线这个距离内的 NOTAM。", refresh = "每次获取使用一次 ICAO API 调用。" }
+settings = { faa = "FAA NOTAM 搜索（全球）", locations = "额外位置", uk = "英国 NOTAM（NATS）", radius = "距离", refresh = "获取频率" }
+settings_help = { faa = "免费，无需密钥。从美国 FAA 获取每个带 ICAO 代码的机场和 FIR 的 NOTAM。", locations = "始终要查询的其他 ICAO 代码，用逗号或空格分隔，例如 ENGM, ENOR。更简单：在 NOTAM 小工具中选择。", uk = "免费，无需密钥。无人机或任务计划位于英国时读取。", radius = "距任务计划、无人机或地图此范围内的 NOTAM。", refresh = "再次查询的频率。移动到较远位置时会更早获取。" }
 
 [i18n."zh-Hant"]
 name = "NOTAM"
-description = "在所有地圖、Plan 的空域檢查和飛行前檢查中顯示即時 NOTAM。使用你自己的 ICAO API 金鑰涵蓋全球；英國的免費。僅供規劃參考：請務必閱讀官方 NOTAM。"
+description = "在每張地圖上、Plan 的空域檢查和 Preflight 中顯示即時 NOTAM。透過 FAA NOTAM 搜尋提供全球免費服務，無需金鑰；英國 NOTAM 來自 NATS。自動選擇附近的機場及其 FIR。僅供規劃參考：請務必查閱官方 NOTAM。"
 gadgets = { list = "NOTAM" }
 commands = { refresh = "重新整理 NOTAM" }
 adds = { plan = "Plan 中的空域檢查", preflight = "飛行前檢查中的一列" }
-settings = { "icao-key" = "ICAO API 金鑰", locations = "ICAO 地點", uk = "英國 NOTAM（NATS）", radius = "距離", refresh = "取得間隔" }
-settings_help = { "icao-key" = "來自 applications.icao.int（免費帳戶：100 次呼叫，之後收費）。儲存在系統鑰匙圈中。", locations = "要查詢的 FIR 和機場，例如 ENOR、ENGM。最多 20 個。", uk = "免費，不需要金鑰。無人機或計畫在英國時讀取。", radius = "距無人機或航線這個距離內的 NOTAM。", refresh = "每次取得使用一次 ICAO API 呼叫。" }
+settings = { faa = "FAA NOTAM 搜尋（全球）", locations = "額外位置", uk = "英國 NOTAM（NATS）", radius = "距離", refresh = "取得頻率" }
+settings_help = { faa = "免費，無需金鑰。從美國 FAA 取得每個帶 ICAO 代碼的機場和 FIR 的 NOTAM。", locations = "一律要查詢的其他 ICAO 代碼，以逗號或空格分隔，例如 ENGM, ENOR。更簡單：在 NOTAM 小工具中選擇。", uk = "免費，無需金鑰。無人機或任務計畫位於英國時讀取。", radius = "距任務計畫、無人機或地圖此範圍內的 NOTAM。", refresh = "再次查詢的頻率。移動到較遠位置時會更早取得。" }
