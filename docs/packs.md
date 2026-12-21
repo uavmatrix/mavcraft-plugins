@@ -161,10 +161,35 @@ A voice speaks MavCraft's alerts in one app language with recorded clips.
 either end. MavCraft uses a clip for a whole line, or builds an alert from
 clips of its words, numbers (0-99, 100-900, 1000-9000), unit words and
 "point"; if any piece is missing, the whole line uses the system voice. Clips
-are MP3, at most 1 MB each and 5000 per voice. The pilot turns it on in
-Messages and alerts › Voice › Natural voice. UAVmatrix's own voices
-(`com.uavmatrix.voice-<lang>`) are made with `voices/gen.py` and
-`voices/plugins.py` in this repository.
+are MP3, at most 1 MB each and 5000 per voice.
+
+A voice is either a folder in the pack (`dir`, with `sample.mp3` in it) or a
+download (`[voices.archive]`): a zip of `voice.json`, `clips/` and
+`sample.mp3`, pinned by `url` (https), `sha256` and `size` (at most 32 MB),
+with a `sample_url` the plugin page plays before a download. MavCraft
+downloads an archive voice only when the pilot presses **Download** on the
+plugin page, checks it like a package and keeps it with the plugin's data.
+So one plugin can offer many languages and the pilot gets only the ones they
+pick:
+
+```toml
+[[voices]]
+id = "da"
+name = "Dansk"
+lang = "da"
+sample_url = "https://example.com/voice/da.mp3"
+
+[voices.archive]
+url = "https://example.com/voice/da.zip"
+sha256 = "<64 hex>"
+size = 3600000
+```
+
+Every voice on this computer shows up in Messages and alerts › Voice; the
+first one a pilot adds is used. UAVmatrix's own voice, Ava
+(`com.uavmatrix.voice-ava`, every app language but English, which MavCraft
+ships with), is made with `voices/gen.py` and `voices/plugins.py` in this
+repository.
 
 ## Checks
 

@@ -12,8 +12,9 @@ text to its file; MavCraft's lib/voice/clips.ts uses the same norm().
 Usage: gen.py --mavcraft PATH [--root DIR] [--langs en,de] [--voice NAME]
 
 English goes to voices/packs/en (MavCraft bundles it); every other language
-straight into its registry plugin, plugins/com.uavmatrix.voice-<lang>/source/voice
-(voices/plugins.py writes the rest of that plugin).
+to voices/work/<lang> (not committed), unpacked first from the published
+plugins/com.uavmatrix.voice-ava/voices/<lang>.zip so clips already made are
+never sent again. voices/plugins.py then zips them into the Ava voice plugin.
 Needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION, and ffmpeg on PATH.
 """
 import argparse
@@ -183,7 +184,10 @@ def encode(src: Path, dst: Path):
 def pack_dir(root: Path, lang: str) -> Path:
     if lang == "en":
         return root / "voices/packs/en"
-    return root / "plugins" / f"com.uavmatrix.voice-{lang.lower()}" / "source/voice"
+    import plugins  # noqa: PLC0415 (plugins imports this module)
+    if root.resolve() == plugins.ROOT:
+        plugins.unpack_existing(lang)
+    return root / "voices/work" / lang
 
 
 def build(az: Azure, mavcraft: Path, lang: str, out: Path, app_name: str, jobs: int):
