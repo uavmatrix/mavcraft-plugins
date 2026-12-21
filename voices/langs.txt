@@ -1,1 +1,1 @@
-nb,ar,ro,hu,el
+all
