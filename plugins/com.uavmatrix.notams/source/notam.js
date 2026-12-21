@@ -230,23 +230,64 @@
 
   // ------------------------------------------------------------ feeds
 
-  /** NOTAMs from the ICAO API's realtime list (JSON array). */
-  function fromIcao(json) {
-    if (!Array.isArray(json)) throw new Error(json && json.message ? String(json.message) : "the ICAO API answered with no list");
+  /** The FAA's text has HTML entities (&apos; and the like). */
+  function unhtml(s) {
+    return s.replace(/&(apos|quot|amp|lt|gt|#39|#34);/g, function (_, e) {
+      return { apos: "'", "#39": "'", quot: '"', "#34": '"', amp: "&", lt: "<", gt: ">" }[e];
+    });
+  }
+
+  /** FAA dates: "10/26/2026 0600" (UTC), "...EST" estimated, "PERM". */
+  function faaTime(s) {
+    var m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2})(\d{2})/.exec(String(s || "").trim());
+    return m ? Date.UTC(+m[3], +m[1] - 1, +m[2], +m[4], +m[5]) : null;
+  }
+
+  /**
+   * One page of the FAA NOTAM Search (worldwide, by ICAO location): its
+   * NOTAMs and how many there are in all. Each answer holds at most 30.
+   */
+  function fromFaa(json) {
+    if (!json || !Array.isArray(json.notamList)) throw new Error(json && json.error ? String(json.error) : "the FAA NOTAM Search answered with no list");
+    if (json.error) throw new Error(String(json.error));
     var out = [];
-    for (var i = 0; i < json.length; i++) {
-      var r = json[i] || {};
-      var n = parse(r.all || r.message || "", {
-        id: r.id,
-        source: "ICAO",
-        qcode: r.Qcode ? "Q" + String(r.Qcode).replace(/^Q/, "") : undefined,
-        location: r.location,
-        from: r.startdate,
-        to: r.enddate,
+    for (var i = 0; i < json.notamList.length; i++) {
+      var r = json.notamList[i] || {};
+      // Cancelled ones, runway reports (SNOWTAM) and checklists say nothing about where to fly.
+      if (r.cancelledOrExpired || r.snowtam) continue;
+      var icao = unhtml(String(r.icaoMessage || "")).trim();
+      var plain = unhtml(String(r.traditionalMessageFrom4thWord || r.traditionalMessage || "")).trim();
+      if (/^\(?SNOWTAM|\(SNOWTAM/.test(icao) || /\/QKKKK\//.test(icao)) continue;
+      var num = String(r.notamNumber || "").trim();
+      var loc = String(r.icaoId || r.facilityDesignator || "").trim();
+      if (!num || (!icao && !plain)) continue;
+      // ICAO numbers (A1234/26) are unique per FIR; US domestic ones (05/282) per location.
+      var id = /^[A-Z]\d{4}\/\d{2}$/.test(num) ? num : loc + " " + num;
+      // The FAA's own start and end are kept up to date when a NOTAM is
+      // amended; the text's B) and C) are the fallback.
+      var end = String(r.endDate || "").trim();
+      var n = parse(icao || plain, {
+        id: id,
+        source: "FAA",
+        location: loc,
+        e: icao ? undefined : plain,
+        from: faaTime(r.startDate) || undefined,
+        to: faaTime(end) || undefined,
       });
-      if (n) out.push(n);
+      if (!n) continue;
+      // No item E: the message as it is, without its first line.
+      if (!n.text) n.text = (icao || plain).replace(/\r/g, "").split("\n").slice(1).join(" ").replace(/\s+/g, " ").trim().slice(0, 1200) || num;
+      if (/^PERM/.test(end)) n.to = null;
+      if (faaTime(end)) n.estimated = /EST$/.test(end);
+      out.push(n);
     }
-    return out;
+    return { list: out, total: Number(json.totalNotamCount) || out.length };
+  }
+
+  var FAA_URL = "https://notams.aim.faa.gov/notamSearch/search";
+  /** The form the FAA search takes: locations by ICAO code, 30 a page. */
+  function faaBody(locs, offset) {
+    return "searchType=0&designatorsForLocation=" + encodeURIComponent(locs.join(",")) + "&offset=" + (offset | 0) + "&notamsOnly=false";
   }
 
   function tag(xml, name) {
@@ -537,7 +578,7 @@
     return !!p && p[0] > 49 && p[0] < 61.5 && p[1] > -11 && p[1] < 3;
   }
 
-  /** ICAO location codes from a setting ("ENOR, engm enzv"). */
+  /** ICAO location codes from a setting ("ENOR, engm enzv"): four letters each, at most 20. */
   function locations(s) {
     var out = [];
     String(s || "")
@@ -549,8 +590,97 @@
     return out.slice(0, 20);
   }
 
-  function icaoUrl(key, locs) {
-    return "https://applications.icao.int/dataservices/api/notams-realtime-list?api_key=" + encodeURIComponent(key) + "&format=json&criticality=&locations=" + encodeURIComponent(locs.join(","));
+  /** What in a setting isn't a four-letter code ("FIR" in "ENOR,FIR"). */
+  function badLocations(s) {
+    return String(s || "")
+      .toUpperCase()
+      .split(/[^A-Z0-9]+/)
+      .filter(function (x) {
+        return x && !/^[A-Z]{4}$/.test(x);
+      });
+  }
+
+  // ------------------------------------------------------------ aerodromes
+
+  var aeroCache = null;
+  /** The aerodrome list (aerodromes.js) as { code, name, lat, lon, size, town }. */
+  function aerodromes(data) {
+    if (aeroCache && aeroCache.data === data) return aeroCache.list;
+    var list = String(data || "")
+      .split("\n")
+      .map(function (l) {
+        var p = l.split("|");
+        return p.length >= 5 ? { code: p[0], name: p[1], lat: +p[2], lon: +p[3], size: p[4], town: p[5] || "" } : null;
+      })
+      .filter(Boolean);
+    aeroCache = { data: data, list: list };
+    return list;
+  }
+
+  /**
+   * The aerodromes to ask about around a place: every one within radiusM
+   * (the bigger ones first), at most max; at least the nearest, so the FIR
+   * can be learned from its NOTAMs.
+   */
+  function nearestAerodromes(list, at, radiusM, max) {
+    if (!at) return [];
+    var sizeRank = { L: 0, M: 1, S: 2 };
+    var near = [];
+    var best = null;
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (Math.abs(a.lat - at[0]) > 3) continue;
+      var d = dist(at, [a.lat, a.lon]);
+      var x = { a: a, d: d };
+      if (!best || d < best.d) best = x;
+      if (d <= radiusM) near.push(x);
+    }
+    near.sort(function (p, q) {
+      return sizeRank[p.a.size] - sizeRank[q.a.size] || p.d - q.d;
+    });
+    var out = near.slice(0, max || 8);
+    if (!out.length && best && best.d < 300000) out.push(best);
+    return out.map(function (x) {
+      return { code: x.a.code, name: x.a.name, distanceM: Math.round(x.d) };
+    });
+  }
+
+  /** Aerodromes whose code or name has every word of the query; codes first. */
+  function searchAerodromes(list, query, max) {
+    var words = String(query || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!words.length) return [];
+    var hits = [];
+    for (var i = 0; i < list.length && hits.length < 400; i++) {
+      var a = list[i];
+      var hay = (a.code + " " + a.name + " " + a.town).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      if (
+        words.every(function (w) {
+          return hay.indexOf(w) >= 0;
+        })
+      )
+        hits.push({ a: a, exact: a.code.toLowerCase() === words[0] ? 0 : a.code.toLowerCase().indexOf(words[0]) === 0 ? 1 : 2 });
+    }
+    var sizeRank = { L: 0, M: 1, S: 2 };
+    hits.sort(function (p, q) {
+      return p.exact - q.exact || sizeRank[p.a.size] - sizeRank[q.a.size] || (p.a.code < q.a.code ? -1 : 1);
+    });
+    return hits.slice(0, max || 30).map(function (h) {
+      return h.a;
+    });
+  }
+
+  /** The FIRs the NOTAMs of some locations name in their Q-lines: { ENGM: "ENOR" }. */
+  function firsOf(list, locs) {
+    var out = {};
+    list.forEach(function (n) {
+      if (n.fir && /^[A-Z]{4}$/.test(n.fir) && locs.indexOf(n.location) >= 0 && !out[n.location]) out[n.location] = n.fir;
+    });
+    return out;
   }
 
   var NATS_URL = "https://pibs.nats.co.uk/operational/pibs/PIB.xml";
@@ -564,7 +694,10 @@
     category: category,
     severity: severity,
     parse: parse,
-    fromIcao: fromIcao,
+    fromFaa: fromFaa,
+    faaBody: faaBody,
+    faaTime: faaTime,
+    FAA_URL: FAA_URL,
     fromNats: fromNats,
     inside: inside,
     distanceTo: distanceTo,
@@ -579,7 +712,11 @@
     nearby: nearby,
     nearUk: nearUk,
     locations: locations,
-    icaoUrl: icaoUrl,
+    badLocations: badLocations,
+    aerodromes: aerodromes,
+    nearestAerodromes: nearestAerodromes,
+    searchAerodromes: searchAerodromes,
+    firsOf: firsOf,
     NATS_URL: NATS_URL,
     COLORS: COLORS,
     colour: colour,

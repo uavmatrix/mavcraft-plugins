@@ -6,7 +6,51 @@
   padding: 2px 8px 6px;
   font-size: 12px;
 }
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+#main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#main[hidden],
+.picker[hidden],
+.where[hidden],
+.strip[hidden] {
+  display: none;
+}
+.where {
+  margin-left: auto;
+  flex: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  background: transparent;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.where::before {
+  content: "⌖ ";
+}
+.where:hover,
+.where.on {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.where.warn {
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  color: var(--warn);
+}
 .filters {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -115,6 +159,123 @@
 }
 .empty {
   padding: 12px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.empty .e-title {
+  font-weight: 600;
+}
+.empty .e-body {
+  line-height: 1.4;
+}
+.picker {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.picker .auto {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.picker .auto input {
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+.picker .auto .sub {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+.picker .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.picker .pick {
+  font-size: 11px;
+}
+.picker .pick.autoc {
+  border-style: dashed;
+  color: var(--muted);
+}
+.picker .pick.man {
+  border-color: var(--primary);
+  color: var(--primary);
+  padding-right: 2px;
+}
+.picker .pick .x {
+  all: unset;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.picker .pick .x:hover {
+  color: var(--fg);
+}
+.picker .bad {
+  color: var(--warn);
+  font-size: 11px;
+}
+.picker .search {
+  font: inherit;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--fg);
+  outline: none;
+}
+.picker .search:focus {
+  border-color: var(--primary);
+}
+.picker .results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.picker .hint {
+  padding: 4px 2px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.picker .res {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 2px;
+  cursor: pointer;
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+}
+.picker .res:hover {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.picker .res .code {
+  flex: none;
+  width: 38px;
+  color: var(--primary);
+}
+.picker .res .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker .res .tick {
+  flex: none;
+  color: var(--muted);
+}
+.picker .res.have .tick {
+  color: var(--ok);
 }
 .foot {
   font-size: 10.5px;

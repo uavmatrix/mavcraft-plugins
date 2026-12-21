@@ -74,15 +74,67 @@ test("parses circles from item E and from the Q-line", () => {
   assert.strictEqual(fir.to, null);
 });
 
-test("reads the ICAO API's list", () => {
-  const list = N.fromIcao([
-    { id: "A1234/26", Qcode: "RTCA", all: BAN, location: "ENOR", startdate: "2026-12-20T10:00:00.000Z", enddate: "2026-12-22T18:00:00.000Z" },
-    { id: "", all: "" },
-  ]);
-  assert.strictEqual(list.length, 1);
-  assert.strictEqual(list[0].source, "ICAO");
-  assert.strictEqual(list[0].qcode, "QRTCA");
-  assert.throws(() => N.fromIcao({ message: "Invalid API key" }), /Invalid API key/);
+test("reads the FAA NOTAM Search (worldwide)", () => {
+  // As the FAA answers (trimmed): an ICAO-format NOTAM, a US domestic one
+  // without ICAO text, a cancelled one and an empty row.
+  const page = {
+    totalNotamCount: 61,
+    error: "",
+    notamList: [
+      {
+        facilityDesignator: "ENOR", icaoId: "ENOR", notamNumber: "B0701/26", cancelledOrExpired: false,
+        startDate: "10/26/2026 0600", endDate: "01/23/2027 1900",
+        icaoMessage: "B0701/26 NOTAMN\r\nQ) ENOR/QWULW/IV/BO /W /000/006/6339N01105E001\r\nA) ENOR B) 2610260600 C) 2701231900\r\nD) DAILY 0600-1900\r\nE) UNMANNED ACFT (BLOS) WILL TAKE PLACE IN NESVATNET AREA PSN \r\n633931N 0110517E - 633903N 0110423E - 633849N 0110452E - 633919N \r\n0110609E - (633931N 0110517E). MAX HGT 400FT AGL.\r\nF) GND G) 600FT AMSL",
+      },
+      {
+        facilityDesignator: "JFK", icaoId: "KJFK", notamNumber: "LTA-N90-129", cancelledOrExpired: false,
+        startDate: "01/13/2026 1700", endDate: "PERM", icaoMessage: " ", traditionalMessageFrom4thWord: "Availability of RNAV Approaches at John F. Kennedy",
+      },
+      { facilityDesignator: "ENGM", icaoId: "ENGM", notamNumber: "A0001/26", cancelledOrExpired: true, icaoMessage: "A0001/26 NOTAMC" },
+      { facilityDesignator: "ENGM", icaoId: "ENGM", notamNumber: "SWEN2154", snowtam: true, icaoMessage: "SWEN2154 ENGM 12210450\r\n(SNOWTAM 2154" },
+      { facilityDesignator: "ENOR", icaoId: "ENOR", notamNumber: "B0002/26", icaoMessage: "B0002/26 NOTAMN\r\nQ) ENOR/QKKKK/K/K/K/000/999/6000N01000E999\r\nA) ENOR B) 2612010000 C) 2701010000\r\nE) CHECKLIST YEAR=2026 0008" },
+      { facilityDesignator: "ENGM", icaoId: "ENGM", notamNumber: "A0003/26", startDate: "12/01/2026 0000", endDate: "01/01/2027 0000", icaoMessage: "A0003/26 NOTAMN\r\nQ) ENOR/QRDCA/IV/BO/W/000/030/5957N01055E005\r\nA) ENGM B) 2612010000 C) 2701010000\r\nE) TEMPO DANGER AREA &apos;AREA SKI&apos; ESTABLISHED" },
+      {},
+    ],
+  };
+  const { list, total } = N.fromFaa(page);
+  assert.strictEqual(total, 61);
+  assert.strictEqual(list.length, 3);
+  const [uas, lta, ski] = list;
+  assert.match(ski.text, /'AREA SKI'/);
+  assert.strictEqual(uas.id, "B0701/26");
+  assert.strictEqual(uas.source, "FAA");
+  assert.strictEqual(uas.fir, "ENOR");
+  assert.strictEqual(uas.category, "drone");
+  assert.strictEqual(uas.shape.kind, "polygon");
+  assert.strictEqual(uas.from, Date.UTC(2026, 9, 26, 6, 0));
+  assert.strictEqual(uas.to, Date.UTC(2027, 0, 23, 19, 0));
+  assert.strictEqual(lta.id, "KJFK LTA-N90-129");
+  assert.strictEqual(lta.to, null);
+  assert.match(lta.text, /RNAV/);
+  assert.throws(() => N.fromFaa({ error: "Invalid search" }), /Invalid search/);
+  assert.strictEqual(N.faaBody(["ENGM", "ENOR"], 30), "searchType=0&designatorsForLocation=ENGM%2CENOR&offset=30&notamsOnly=false");
+  assert.strictEqual(N.faaTime("10/26/2026 0600EST"), Date.UTC(2026, 9, 26, 6, 0));
+  assert.strictEqual(N.faaTime("PERM"), null);
+  // The FIR named in a nearby aerodrome's Q-line.
+  assert.deepStrictEqual(N.firsOf(list, ["ENOR", "ENGM"]), { ENOR: "ENOR", ENGM: "ENOR" });
+});
+
+test("finds aerodromes near a place and by name", () => {
+  const A = N.aerodromes("ENGM|Oslo Airport|60.1939|11.1004|L\nENKJ|Kjeller|59.9693|11.0361|S\nENRY|Moss Airport, Rygge|59.3789|10.7856|M\nENZV|Stavanger Airport, Sola|58.8767|5.6378|L");
+  const oslo = [59.91, 10.75];
+  // Within the distance: the bigger ones first.
+  assert.deepStrictEqual(N.nearestAerodromes(A, oslo, 40000).map((a) => a.code), ["ENGM", "ENKJ"]);
+  // None within: still the nearest one, so its FIR can be learned.
+  assert.deepStrictEqual(N.nearestAerodromes(A, [59.5, 9.5], 10000).map((a) => a.code), ["ENRY"]);
+  assert.deepStrictEqual(N.nearestAerodromes(A, null, 10000), []);
+  assert.deepStrictEqual(N.searchAerodromes(A, "stavanger").map((a) => a.code), ["ENZV"]);
+  assert.deepStrictEqual(N.searchAerodromes(A, "engm").map((a) => a.code), ["ENGM"]);
+  assert.deepStrictEqual(N.searchAerodromes(A, "air").map((a) => a.code), ["ENGM", "ENZV", "ENRY"]);
+  // The real list loads and holds the big Norwegian airports.
+  const all = N.aerodromes(require("./aerodromes.js"));
+  assert.ok(all.length > 5000);
+  assert.deepStrictEqual(N.searchAerodromes(all, "gardermoen").map((a) => a.code), ["ENGM"]);
 });
 
 test("reads the UK bulletin", () => {
@@ -154,7 +206,7 @@ test("keeps the nearby ones, worst first", () => {
 
 test("settings and sources", () => {
   assert.deepStrictEqual(N.locations("enor, engm;ENZV x KJFK1"), ["ENOR", "ENGM", "ENZV"]);
-  assert.match(N.icaoUrl("a b", ["ENOR", "ENGM"]), /api_key=a%20b&format=json.*locations=ENOR%2CENGM$/);
+  assert.deepStrictEqual(N.badLocations("ENOR,FIR engm"), ["FIR"]);
   assert.ok(N.nearUk([51.5, -0.1]) && !N.nearUk([59.9, 10.7]));
 });
 

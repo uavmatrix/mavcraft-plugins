@@ -1,18 +1,20 @@
 // NOTAMs: the service page. No window; it runs in MavCraft's main window
-// while the plugin is on. It fetches NOTAMs around the drone or the plan,
-// draws them on every map, checks the plan, sets the Preflight row and keeps
-// everything in storage for the gadget (and for next start, offline).
+// while the plugin is on. It fetches NOTAMs around the plan, the drone or
+// the map, draws them on every map, checks the plan, sets the Preflight row
+// and keeps everything in storage for the gadget (and for next start,
+// offline).
 //
-//   net             ICAO API (the pilot's own key) and the UK bulletin (NATS)
+//   net             the FAA NOTAM Search (worldwide) and the UK bulletin (NATS)
 //   telemetry.read  where the drone is
-//   map.layer       the "notams" live layer on the 2D, 3D and pop-out maps
+//   map.layer       the "notams" live layer, and where the map looks
 //   plan.check      the plan in Plan, and findings for its airspace check
 //   preflight.item  the NOTAMs row in Preflight
-//   storage         the NOTAMs, read by the gadget
+//   storage         the NOTAMs, read by the gadget; the gadget's location picks
 (function () {
   "use strict";
   var mc = window.mavcraft;
   var N = window.notam;
+  var AERO = N.aerodromes(window.NOTAM_AERODROMES);
   var t = function (k, v) {
     return mc.t(window.NOTAM_STRINGS, k, v);
   };
@@ -20,17 +22,32 @@
   /** storage holds at most 256 KB; leave room. */
   var STORAGE_MAX = 230 * 1024;
   var RETRY_MS = 2 * 60 * 1000;
+  /** Moving the map or the drone fetches again at most this often. */
+  var MIN_GAP_MS = 5 * 60 * 1000;
   /** Older than this, the Preflight row says the data is out of date. */
   var STALE_MS = 3 * 3600 * 1000;
+  /** The FAA answers 30 a page; this many pages at most per fetch. */
+  var MAX_PAGES = 20;
+  /** Aerodromes asked about around a place, and locations in all. */
+  var MAX_AUTO = 6;
+  var MAX_LOCS = 20;
+  /** Needs POST in net.fetch and map.view (MavCraft with plugin host revision 2). */
+  var HOST_OK = !!(mc.map && typeof mc.map.view === "function");
 
   var st = {
     settings: {},
     pos: null,
+    mapPos: null,
     plan: null,
     list: [],
     fetchedAt: 0,
-    fetchedAt0: null,
+    triedAt: 0,
     centre: null,
+    where: "",
+    locs: [],
+    firs: {},
+    picks: { auto: true, codes: [], rev: 0 },
+    refreshReq: 0,
     errors: {},
     sources: [],
     loading: false,
@@ -43,68 +60,182 @@
     return km * 1000;
   }
 
-  /** Where to look: the plan's start when there is a plan, else the drone. */
-  function centre() {
+  /** Where to look and why: the plan's start, else the drone, else the map's middle. */
+  function place() {
     var p = st.plan && st.plan.path && st.plan.path[0];
-    if (p) return [p.lat, p.lon];
-    return st.pos;
+    if (p) return { at: [p.lat, p.lon], where: "plan" };
+    if (st.pos) return { at: st.pos, where: "drone" };
+    if (st.mapPos) return { at: st.mapPos, where: "map" };
+    return { at: null, where: "" };
   }
 
-  function sources(c) {
+  /** The codes the pilot picked in the gadget and typed on the plugin's page. */
+  function manualCodes() {
     var out = [];
-    var key = String(st.settings["icao-key"] || "").trim();
-    var locs = N.locations(st.settings.locations);
-    if (key && locs.length) out.push({ id: "ICAO", url: N.icaoUrl(key, locs), read: function (r) { return r.json().then(N.fromIcao); } });
-    if (st.settings.uk !== false && N.nearUk(c)) out.push({ id: "NATS", url: N.NATS_URL, read: function (r) { return r.text().then(N.fromNats); } });
+    (st.picks.codes || []).concat(N.locations(st.settings.locations)).forEach(function (c) {
+      if (/^[A-Z]{4}$/.test(c) && out.indexOf(c) < 0) out.push(c);
+    });
     return out;
   }
 
-  /** The settings that change what is fetched, so a change fetches again. */
+  /** Aerodromes near the place (when automatic is on) and the FIRs learned for them. */
+  var AERO_CODES = {};
+  AERO.forEach(function (a) {
+    AERO_CODES[a.code] = true;
+  });
+  function isAerodrome(c) {
+    return !!AERO_CODES[c];
+  }
+
+  function autoCodes(at) {
+    if (st.picks.auto === false) return { aero: [], firs: [] };
+    var aero = at
+      ? N.nearestAerodromes(AERO, at, radiusM(), MAX_AUTO).map(function (a) {
+          return a.code;
+        })
+      : [];
+    var firs = [];
+    aero.concat(manualCodes()).forEach(function (c) {
+      var f = st.firs[c];
+      if (f && firs.indexOf(f) < 0) firs.push(f);
+    });
+    return { aero: aero, firs: firs };
+  }
+
+  function locationsFor(at) {
+    var a = autoCodes(at);
+    var out = [];
+    a.firs.concat(manualCodes(), a.aero).forEach(function (c) {
+      if (out.indexOf(c) < 0) out.push(c);
+    });
+    return { all: out.slice(0, MAX_LOCS), aero: a.aero };
+  }
+
+  /** Why nothing can be fetched, or "" when something can. */
+  function waiting(pl) {
+    if (!HOST_OK) return "update";
+    var faa = st.settings.faa !== false;
+    var uk = st.settings.uk !== false && pl.at && N.nearUk(pl.at);
+    if (!faa && !uk) return st.settings.uk !== false && !pl.at ? "noPlace" : "noSource";
+    if (faa && !uk && !locationsFor(pl.at).all.length) return pl.at ? "noAerodrome" : "noPlace";
+    return "";
+  }
+
+  function sources(pl) {
+    var out = [];
+    if (st.settings.faa !== false) {
+      var locs = locationsFor(pl.at).all;
+      if (locs.length) out.push({ id: "FAA", locs: locs, run: fetchFaa });
+    }
+    if (st.settings.uk !== false && pl.at && N.nearUk(pl.at))
+      out.push({
+        id: "NATS",
+        locs: [],
+        run: function () {
+          return mc.net.fetch(N.NATS_URL).then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.text().then(N.fromNats);
+          });
+        },
+      });
+    return out;
+  }
+
+  /** Every page of the FAA search for some locations. */
+  function fetchFaa(locs) {
+    var got = [];
+    function page(offset, n) {
+      return mc.net
+        .fetch(N.FAA_URL, { method: "POST", body: N.faaBody(locs, offset), contentType: "application/x-www-form-urlencoded" })
+        .then(function (r) {
+          if (r.status === 403 || r.status === 429) throw new Error(t("errBusy", { status: r.status }));
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json().catch(function () {
+            throw new Error(t("errAnswer"));
+          });
+        })
+        .then(function (json) {
+          var res = N.fromFaa(json);
+          got = got.concat(res.list);
+          var count = (json.notamList || []).length;
+          if (count && offset + count < res.total && n + 1 < MAX_PAGES) return page(offset + count, n + 1);
+          return got;
+        });
+    }
+    return page(0, 0);
+  }
+
+  /** The settings and picks that change what is fetched, so a change fetches again. */
   function settingsSig() {
-    return [st.settings["icao-key"] ? "k" : "", N.locations(st.settings.locations).join(","), st.settings.uk !== false, st.settings.radius].join("|");
+    return [st.settings.faa !== false, st.settings.uk !== false, st.settings.radius, manualCodes().join(","), st.picks.auto !== false].join("|");
   }
 
   function due(force) {
-    var c = centre();
-    if (!c || st.loading) return false;
+    if (st.loading || !HOST_OK) return false;
+    var pl = place();
+    if (!sources(pl).length) return false;
     if (force) return true;
     if (st.retryAt && Date.now() < st.retryAt) return false;
     if (settingsSig() !== st.sig) return true;
-    var every = Math.max(10, Number(st.settings.refresh) || 30) * 60 * 1000;
+    var every = Math.max(10, Number(st.settings.refresh) || 60) * 60 * 1000;
     if (Date.now() - st.fetchedAt > every) return true;
+    if (Date.now() - st.triedAt < MIN_GAP_MS) return false;
     // Moved far from where they were fetched.
-    return !st.centre || N.distanceTo({ centre: st.centre, radiusNm: 0 }, c) > radiusM() / 2;
+    if (!pl.at) return false;
+    return !st.centre || N.distanceTo({ centre: st.centre, radiusNm: 0 }, pl.at) > radiusM() / 2;
   }
 
   function refresh(force) {
-    if (!due(force)) return;
-    var c = centre();
-    var list = sources(c);
-    st.sig = settingsSig();
-    if (!list.length) {
-      st.sources = [];
-      st.errors = {};
-      publish();
+    if (!due(force)) {
+      publishState();
       return;
     }
+    var pl = place();
+    var list = sources(pl);
+    st.sig = settingsSig();
     st.loading = true;
+    st.triedAt = Date.now();
+    st.errors = {};
+    st.locs = list.length && list[0].id === "FAA" ? list[0].locs : [];
     save();
     var got = [];
     var errors = {};
     var chain = Promise.resolve();
     list.forEach(function (s) {
       chain = chain.then(function () {
-        return mc.net
-          .fetch(s.url)
-          .then(function (r) {
-            if (!r.ok) throw new Error("HTTP " + r.status);
-            return s.read(r);
-          })
+        return s
+          .run(s.locs)
           .then(function (ns) {
             got = got.concat(ns);
+            if (s.id !== "FAA") return;
+            // The FIRs the nearby aerodromes' NOTAMs name: asked about too,
+            // now and from then on (FIR-wide NOTAMs hold most restrictions).
+            // With automatic on, every aerodrome asked about (also picked ones) brings its FIR.
+            var aero =
+              st.picks.auto === false
+                ? []
+                : s.locs.filter(function (c) {
+                    return isAerodrome(c);
+                  });
+            var learned = N.firsOf(ns, aero);
+            var fresh = [];
+            Object.keys(learned).forEach(function (c) {
+              st.firs[c] = learned[c];
+              if (s.locs.indexOf(learned[c]) < 0 && fresh.indexOf(learned[c]) < 0) fresh.push(learned[c]);
+            });
+            // An aerodrome with no NOTAMs: the FIR its neighbours named.
+            var anyFir = learned[Object.keys(learned)[0]];
+            aero.forEach(function (c) {
+              if (!st.firs[c] && anyFir) st.firs[c] = anyFir;
+            });
+            if (!fresh.length) return;
+            st.locs = st.locs.concat(fresh).slice(0, MAX_LOCS);
+            return fetchFaa(fresh).then(function (more) {
+              got = got.concat(more);
+            });
           })
           .catch(function (e) {
-            errors[s.id] = String(e && e.message ? e.message : e).slice(0, 120);
+            errors[s.id] = String(e && e.message ? e.message : e).slice(0, 160);
           });
       });
     });
@@ -116,9 +247,10 @@
       });
       var ok = list.length > Object.keys(errors).length;
       if (ok) {
-        st.list = keep(got, c);
+        st.list = keep(got, pl.at);
         st.fetchedAt = Date.now();
-        st.centre = c;
+        st.centre = pl.at;
+        st.where = pl.at ? pl.where : "picked";
         st.retryAt = 0;
       } else {
         st.retryAt = Date.now() + RETRY_MS;
@@ -127,7 +259,7 @@
     });
   }
 
-  /** One of each id (the first source wins), near the drone or along the plan. */
+  /** One of each id (the first source wins), near the place or along the plan; all when there is no place. */
   function keep(list, c) {
     var seen = {};
     var uniq = list.filter(function (n) {
@@ -146,7 +278,6 @@
           near[n.id] = n;
         });
       });
-      // Distances from the drone or the plan's start, for the list.
       return N.nearby(
         uniq.filter(function (n) {
           return near[n.id];
@@ -157,7 +288,7 @@
         400,
       );
     }
-    return N.nearby(uniq, c, r, now, 400);
+    return N.nearby(uniq, c, c ? r : Infinity, now, 400);
   }
 
   // ------------------------------------------------------------ out to MavCraft
@@ -165,6 +296,16 @@
   function publish() {
     draw();
     check();
+    preflight();
+    save();
+  }
+
+  /** What the gadget shows when it has nothing to list, kept up to date between fetches. */
+  var lastState = "";
+  function publishState() {
+    var s = JSON.stringify([waiting(place()), place().where, locationsFor(place().at).all]);
+    if (s === lastState) return;
+    lastState = s;
     preflight();
     save();
   }
@@ -182,12 +323,13 @@
 
   function preflight() {
     var item;
-    var c = centre();
+    var pl = place();
     var age = st.fetchedAt ? Date.now() - st.fetchedAt : null;
     var src = sourcesNow();
+    var why = waiting(pl);
     var detail = src.length ? t("updated", { sources: src.join(", "), age: ago(age) }) : t("pfNoSourceHelp");
-    if (!sources(c || [0, 0]).length && !st.list.length) item = { level: "unknown", value: t("pfNoSource"), detail: detail };
-    else if (age === null) item = { level: "unknown", value: st.loading ? t("loading") : t("pfNoData"), detail: detail };
+    if (why && !st.list.length) item = { level: "unknown", value: t("pf_" + why), detail: t("why_" + why) };
+    else if (age === null) item = { level: "unknown", value: st.loading ? t("loading") : Object.keys(st.errors).length ? t("pfFailed") : t("pfNoData"), detail: detail };
     else if (st.plan) {
       var f = N.checkRoute(st.list, st.plan);
       var blocks = f.filter(function (x) {
@@ -197,6 +339,7 @@
       else if (f.length) item = { level: "unknown", value: t("pfRoute", { count: f.length }), detail: f[0].text };
       else item = { level: "ok", value: t("pfClear"), detail: detail };
     } else {
+      var c = pl.at;
       var here = c
         ? st.list.filter(function (n) {
             return n.shape && N.activeAt(n, Date.now()) && N.inside(n.shape, c) && n.severity !== "info";
@@ -246,14 +389,82 @@
     return s;
   }
 
+  /** The gadget writes picks and refresh requests into the same storage: take the newer. */
+  function merge(saved) {
+    saved = saved || {};
+    var changed = false;
+    if (saved.picks && (saved.picks.rev || 0) > (st.picks.rev || 0)) {
+      st.picks = { auto: saved.picks.auto !== false, codes: N.locations((saved.picks.codes || []).join(",")), rev: saved.picks.rev };
+      changed = true;
+    }
+    if ((saved.refreshReq || 0) > st.refreshReq) {
+      st.refreshReq = saved.refreshReq;
+      if (st.refreshReq > st.triedAt) {
+        st.retryAt = 0;
+        changed = "force";
+      }
+    }
+    return changed;
+  }
+
+  var saving = Promise.resolve();
   function save() {
-    var list = st.list.map(slim);
-    var out = { v: 1, list: list, fetchedAt: st.fetchedAt, centre: st.centre, errors: st.errors, sources: st.sources, loading: st.loading, sig: st.sig };
-    // The furthest go first when it doesn't fit.
-    while (JSON.stringify(out).length > STORAGE_MAX && out.list.length) out.list = out.list.slice(0, Math.floor(out.list.length * 0.8));
-    mc.storage.set(out).catch(function (e) {
-      console.warn("NOTAMs: storage", e);
+    saving = saving.then(function () {
+      return mc.storage
+        .get()
+        .catch(function () {
+          return {};
+        })
+        .then(function (saved) {
+          merge(saved);
+          var pl = place();
+          var list = st.list.map(slim);
+          var out = {
+            v: 1,
+            list: list,
+            fetchedAt: st.fetchedAt,
+            centre: st.centre,
+            where: st.where,
+            now: { where: pl.where, wait: waiting(pl), locs: locationsFor(pl.at).all, radiusKm: radiusM() / 1000, bad: N.badLocations(st.settings.locations) },
+            locs: st.locs,
+            firs: st.firs,
+            picks: st.picks,
+            refreshReq: st.refreshReq,
+            errors: st.errors,
+            sources: st.sources,
+            loading: st.loading,
+            retryAt: st.retryAt,
+            sig: st.sig,
+          };
+          // The furthest go first when it doesn't fit.
+          while (JSON.stringify(out).length > STORAGE_MAX && out.list.length) out.list = out.list.slice(0, Math.floor(out.list.length * 0.8));
+          return mc.storage.set(out);
+        })
+        .catch(function (e) {
+          console.warn("NOTAMs: storage", e);
+        });
     });
+  }
+
+  /** The gadget's picks and Try again, read every few seconds. */
+  function watchPicks() {
+    mc.storage
+      .get()
+      .then(function (saved) {
+        var c = merge(saved);
+        if (c) refresh(c === "force");
+      })
+      .catch(function () {});
+  }
+
+  function watchMap() {
+    if (!HOST_OK) return;
+    mc.map
+      .view()
+      .then(function (v) {
+        st.mapPos = v && isFinite(v.lat) && isFinite(v.lon) ? [v.lat, v.lon] : st.mapPos;
+      })
+      .catch(function () {});
   }
 
   // ------------------------------------------------------------ start
@@ -266,8 +477,13 @@
         st.list = saved.list.map(unslim);
         st.fetchedAt = saved.fetchedAt || 0;
         st.centre = saved.centre || null;
+        st.where = saved.where || "";
+        st.locs = saved.locs || [];
+        st.firs = saved.firs || {};
         st.sources = saved.sources || [];
         st.sig = saved.sig || "";
+        st.refreshReq = saved.refreshReq || 0;
+        if (saved.picks) st.picks = { auto: saved.picks.auto !== false, codes: N.locations((saved.picks.codes || []).join(",")), rev: saved.picks.rev || 0 };
       }
       // What was kept shows at once, also offline.
       publish();
@@ -292,18 +508,22 @@
       });
       mc.telemetry.subscribe(["lat", "lon", "has_position"], function (u) {
         var v = u.values || {};
-        st.pos = u.vehicle && v.has_position ? [v.lat, v.lon] : st.pos;
+        st.pos = u.vehicle && v.has_position ? [v.lat, v.lon] : null;
       });
-      mc.plan.watch().catch(function () {});
+      if (HOST_OK) mc.plan.watch().catch(function () {});
       // Due checks every 30 s; the map's dashed/solid look follows the clock each minute.
       setInterval(function () {
+        watchMap();
         refresh(false);
       }, 30000);
+      setInterval(watchPicks, 3000);
       setInterval(function () {
         draw();
         preflight();
       }, 60000);
+      watchMap();
       setTimeout(function () {
+        watchMap();
         refresh(false);
       }, 1500);
     });
