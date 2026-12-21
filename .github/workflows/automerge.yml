@@ -35,12 +35,12 @@ jobs:
       pull-requests: write
       actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: The pull request
@@ -78,7 +78,7 @@ jobs:
           sha=$(git ls-remote https://github.com/uavmatrix/mavcraft "refs/heads/$MAVCRAFT_REF" | cut -f1)
           test -n "$sha"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         if: steps.pr.outputs.id
         with:
           path: ~/.cargo/bin/mavcraft-plugin
