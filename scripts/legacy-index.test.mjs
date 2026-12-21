@@ -9,4 +9,5 @@ test("leaves out entries older MavCraft can't read", () => {
   assert.match(newerThanLegacy(e({ map_layers: [{ id: "x", live: true }] })), /live/);
   assert.strictEqual(newerThanLegacy(e({ map_layers: [{ id: "x", file: "x.geojson" }] })), null);
   assert.match(newerThanLegacy(e({ settings: [{ id: "k", kind: "secret" }] })), /secret/);
+  assert.match(newerThanLegacy(e({ voices: [{ id: "ava", lang: "de" }] })), /voice/);
 });
