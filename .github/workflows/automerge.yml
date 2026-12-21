@@ -95,7 +95,7 @@ jobs:
           ID: ${{ steps.pr.outputs.id }}
         run: |
           set -euo pipefail
-          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output published.json || echo '{"plugins":[]}' > published.json
+          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index-v2.json --output published.json || gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output published.json || echo '{"plugins":[]}' > published.json
           # A full-access plugin fails here (no programs built): it needs a maintainer anyway.
           if ! node scripts/build-index.mjs --out dist --only "$ID" --previous published.json; then
             echo "auto=false" >> "$GITHUB_OUTPUT"; exit 0

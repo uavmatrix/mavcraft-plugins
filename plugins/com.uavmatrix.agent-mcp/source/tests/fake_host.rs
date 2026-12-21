@@ -512,6 +512,14 @@ fn job_status_waits_for_the_next_change() {
     let r = tool(&i, "job_status", json!({ "job": 1, "wait_s": 0.5 }));
     assert_eq!(r["structuredContent"]["version"], 2);
     assert!(start.elapsed() >= Duration::from_millis(400));
+    // A finished job is answered at once, however long the wait asked.
+    let job = json!({ "id": 1, "version": 3, "status": "done" });
+    h.state.lock().unwrap().jobs.insert(1, job.clone());
+    h.event("job", job);
+    let start = Instant::now();
+    let r = tool(&i, "job_status", json!({ "job": 1, "wait_s": 10 }));
+    assert_eq!(r["structuredContent"]["status"], "done");
+    assert!(start.elapsed() < Duration::from_secs(2));
     let r = tool(&i, "job_status", json!({ "job": 1, "wait_s": 31 }));
     assert_eq!(r["structuredContent"]["error"], "bad_arguments");
     let r = tool(&i, "job_status", json!({ "job": 7 }));

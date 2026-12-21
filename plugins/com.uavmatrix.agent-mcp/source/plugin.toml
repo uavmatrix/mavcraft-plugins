@@ -7,7 +7,7 @@
 # this plugin's page, within the pilot's limits.
 id = "com.uavmatrix.agent-mcp"
 name = "Agent MCP"
-version = "0.2.0"
+version = "0.2.1"
 api = 1
 kind = "native"
 author = "UAVmatrix"

@@ -1,8 +1,9 @@
 # On main: build every listed plugin, upload new packages as release assets
 # (one release per plugin version, tag <id>-v<version>), then sign index.json
 # with the registry key and upload it to the "index" release. MavCraft reads
-# https://github.com/uavmatrix/mavcraft-plugins/releases/download/index/index.json
-# and refuses it unless index.json.sig verifies with a key it ships.
+# https://github.com/uavmatrix/mavcraft-plugins/releases/download/index/index-v2.json
+# (older builds index.json, which holds only what they can read) and refuses
+# it unless the .sig verifies with a key it ships.
 #
 # Full-access plugins' programs are built from source first, in jobs of their
 # own with a read-only token and no secrets (one plugin and one kind of
@@ -48,7 +49,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output previous.json || echo '{"plugins":[]}' > previous.json
+          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index-v2.json --output previous.json || gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output previous.json || echo '{"plugins":[]}' > previous.json
           echo "matrix=$(node scripts/build-native.mjs --plan --previous previous.json)" >> "$GITHUB_OUTPUT"
 
   native:
@@ -128,7 +129,7 @@ jobs:
         run: |
           # The list now published: unchanged plugins keep their date and commit,
           # and published full-access plugins are kept as they are.
-          gh release download index --pattern index.json --output previous.json || echo '{"plugins":[]}' > previous.json
+          gh release download index --pattern index-v2.json --output previous.json || gh release download index --pattern index.json --output previous.json || echo '{"plugins":[]}' > previous.json
           node scripts/build-index.mjs --out dist --previous previous.json --programs programs --publish
       - name: Upload new packages
         env:
@@ -141,10 +142,17 @@ jobs:
         run: |
           set -euo pipefail
           echo "Registry public key (goes in MavCraft's registry::KEYS): $(mavcraft-plugin public-key)"
-          mavcraft-plugin sign dist/index.json > dist/index.json.sig
-          mavcraft-plugin verify dist/index.json dist/index.json.sig "$(mavcraft-plugin public-key)"
+          # index-v2.json: every plugin (MavCraft reads each entry on its own).
+          # index.json: only what MavCraft builds from before that can read,
+          # since they refuse the whole list over one entry they can't.
+          cp dist/index.json dist/index-v2.json
+          node scripts/legacy-index.mjs dist/index-v2.json dist/index.json
+          for f in index-v2.json index.json; do
+            mavcraft-plugin sign "dist/$f" > "dist/$f.sig"
+            mavcraft-plugin verify "dist/$f" "dist/$f.sig" "$(mavcraft-plugin public-key)"
+          done
           gh release view index >/dev/null 2>&1 || gh release create index --title "Plugin list" --notes "The signed plugin list MavCraft reads. Updated on every merge to main." --latest=false
-          gh release upload index dist/index.json dist/index.json.sig --clobber
+          gh release upload index dist/index-v2.json dist/index-v2.json.sig dist/index.json dist/index.json.sig --clobber
       # Plugins that couldn't be rebuilt kept their published entry (or were
       # left out if new), so the list and the block list still went out
       # above. The run fails here so a maintainer looks at them.

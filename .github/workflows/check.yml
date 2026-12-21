@@ -36,7 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output published.json || echo '{"plugins":[]}' > published.json
+          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index-v2.json --output published.json || gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output published.json || echo '{"plugins":[]}' > published.json
           echo "matrix=$(node scripts/build-native.mjs --plan --previous published.json)" >> "$GITHUB_OUTPUT"
 
   native:
@@ -121,9 +121,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           # Maintainers may change official listings, scripts and workflows.
           MAINTAINER: ${{ steps.who.outputs.maintainer == 'true' }}
+          # Dependabot may bump action versions in workflows, nothing more.
+          DEPENDABOT: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
         run: node scripts/check-pr.mjs
       - name: Example plugin tests
-        run: node --test examples/*/*.test.js
+        run: node --test examples/*/*.test.js plugins/*/source/*.test.js scripts/*.test.mjs
       - name: Agent MCP tests
         run: |
           cargo test --manifest-path plugins/com.uavmatrix.agent-mcp/source/Cargo.toml
@@ -148,7 +150,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output published.json || echo '{"plugins":[]}' > published.json
+          gh release download index --repo "$GITHUB_REPOSITORY" --pattern index-v2.json --output published.json || gh release download index --repo "$GITHUB_REPOSITORY" --pattern index.json --output published.json || echo '{"plugins":[]}' > published.json
           node scripts/build-index.mjs --out dist --previous published.json --programs programs
       - name: Review
         if: github.event_name == 'pull_request'
