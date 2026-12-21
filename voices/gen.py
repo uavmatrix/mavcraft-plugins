@@ -43,6 +43,7 @@ LOCALES = {
     "nl": "nl-NL", "pl": "pl-PL", "pt": "pt-PT", "ru": "ru-RU", "sv": "sv-SE",
     "th": "th-TH", "tr": "tr-TR", "uk": "uk-UA", "vi": "vi-VN",
     "zh-Hans": "zh-CN", "zh-Hant": "zh-TW",
+    "nb": "nb-NO", "ar": "ar-SA", "ro": "ro-RO", "hu": "hu-HU", "el": "el-GR",
 }
 
 VAR = re.compile(r"\{\{\s*(\w+)\s*\}\}")
