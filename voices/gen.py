@@ -205,7 +205,7 @@ def main():
     ap.add_argument("--langs", default="en")
     ap.add_argument("--voice", default=VOICE)
     ap.add_argument("--app-name", default="MavCraft GCS")
-    ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--jobs", type=int, default=16)
     ap.add_argument("--list", action="store_true", help="print the lines and character count only")
     a = ap.parse_args()
     langs = list(LOCALES) if a.langs == "all" else a.langs.split(",")
