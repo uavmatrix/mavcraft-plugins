@@ -62,6 +62,36 @@ def norm(s: str) -> str:
     return s[i:j]
 
 
+def trim(s: str) -> str:
+    """The text norm() keys, with its case kept (for the speech request)."""
+    s = re.sub(r"\s+", " ", unicodedata.normalize("NFC", s))
+    edge = lambda c: c.isspace() or unicodedata.category(c).startswith("P")
+    i, j = 0, len(s)
+    while i < j and edge(s[i]):
+        i += 1
+    while j > i and edge(s[j - 1]):
+        j -= 1
+    return s[i:j]
+
+
+def message_texts(mavcraft: Path):
+    """Autopilot messages (app/src/lib/voice/messages.json, from the ArduPilot
+    and PX4 source): every whole line, and every piece of the ones with values."""
+    f = mavcraft / "app/src/lib/voice/messages.json"
+    if not f.exists():
+        return []
+    out = []
+    for p in json.loads(f.read_text())["patterns"]:
+        if all(isinstance(x, str) for x in p):
+            out.append(trim("".join(p)))
+        else:
+            out += [trim(x) for x in p if isinstance(x, str)]
+    # Texts the source passes in as values ("SmartRTL deactivated: %s").
+    out += [trim(w) for w in json.loads(f.read_text()).get("words", [])]
+    # Numbers past 9999 and below zero, in messages only (English).
+    return out + ["thousand", "minus"]
+
+
 def render(tpl: str, vars: dict) -> str:
     return VAR.sub(lambda m: str(vars.get(m.group(1), "")), tpl)
 
@@ -101,6 +131,9 @@ def phrase_list(mavcraft: Path, lang: str, app_name: str):
         out.append(al["voicePoint"])
     if lang == "en":
         out += spec["messages"]
+        out += message_texts(mavcraft)
+        # Bare mode names, for messages that name a mode ("Land mode not armable").
+        out += list(spec["modes"].values())
     seen, uniq = set(), []
     for t in out:
         n = norm(t)
@@ -261,7 +294,13 @@ def main():
     if a.list:
         for lang in langs:
             texts = phrase_list(a.mavcraft, lang, a.app_name)
-            print(f"{lang}: {len(texts)} lines, {sum(map(len, texts))} characters")
+            have = set()
+            vj = pack_dir(a.root, lang) / "voice.json"
+            if vj.exists():
+                have = set(json.loads(vj.read_text())["clips"])
+            new = [t for t in texts if norm(t) not in have]
+            print(f"{lang}: {len(texts)} lines, {sum(map(len, texts))} characters; "
+                  f"not recorded yet: {len(new)} lines, {sum(map(len, new))} characters")
         return
     key, region = os.environ.get("AZURE_SPEECH_KEY"), os.environ.get("AZURE_SPEECH_REGION")
     if not key or not region:
