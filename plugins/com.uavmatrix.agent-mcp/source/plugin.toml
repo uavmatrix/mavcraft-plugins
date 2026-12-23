@@ -4,18 +4,20 @@
 # (127.0.0.1 only, with a bearer token kept in its own data folder) that
 # reaches MavCraft only through the host API: every flight command goes
 # through the gate, to the drones the pilot allows under Flight access on
-# this plugin's page, within the pilot's limits.
+# this plugin's page, within the pilot's limits. It also reads the flight
+# logs on this computer and the files on the shown, disarmed drone; a change
+# to a file is a proposal that the pilot reviews and makes in MavCraft.
 id = "com.uavmatrix.agent-mcp"
 name = "Agent MCP"
-version = "0.2.1"
+version = "0.3.0"
 api = 1
 kind = "native"
 author = "UAVmatrix"
 license = "GPL-3.0-or-later"
-description = "Lets AI agents on this computer (Claude Code, Claude Desktop, any MCP client) read your fleet and fly simulators through MavCraft's command gate and supervisor. Real drones stay read-only in this alpha."
+description = "Lets AI agents on this computer (Claude Code, Claude Desktop, any MCP client) read your fleet and fly simulators through MavCraft's command gate and supervisor, read your flight logs, and propose changes to a drone's files that you review and make. Real drones can't be flown in this alpha."
 category = "ai"
 source = "https://github.com/uavmatrix/mavcraft-plugins/tree/main/plugins/com.uavmatrix.agent-mcp/source"
-permissions = ["system.full", "telemetry.read", "flight.command", "local.server"]
+permissions = ["system.full", "telemetry.read", "flight.command", "local.server", "logs.read", "vehicle.files"]
 vehicles = ["copter", "plane", "vtol", "rover", "boat"]
 firmware = ["ardupilot", "px4"]
 
@@ -44,14 +46,20 @@ kind = "chip"
 name = "Its jobs, with Approve and Stop"
 place = "Top bar, while an agent has a job"
 
+[[adds]]
+id = "files"
+kind = "chip"
+name = "Its file changes, to review and make"
+place = "A card, when an agent proposes changes"
+
 [i18n.nb]
 name = "Agent MCP"
-description = "Lar KI-agenter på denne datamaskinen (Claude Code, Claude Desktop, alle MCP-klienter) lese flåten din og fly simulatorer gjennom MavCrafts kommandoport og overvåker. Ekte droner er bare til lesing i denne alfaen."
+description = "Lar KI-agenter på denne datamaskinen (Claude Code, Claude Desktop, alle MCP-klienter) lese flåten din og fly simulatorer gjennom MavCrafts kommandoport og overvåker, lese flyloggene dine og foreslå endringer i dronens filer, som du ser over og utfører. Ekte droner kan ikke flys i denne alfaen."
 settings = { port = "Port" }
 settings_help = { port = "MCP-serveren lytter bare på 127.0.0.1, på denne porten. Bytt den hvis et annet program bruker den." }
-adds = { server = "MCP-server på denne datamaskinen (127.0.0.1)", chip = "Jobbene, med Godkjenn og Stopp" }
+adds = { server = "MCP-server på denne datamaskinen (127.0.0.1)", chip = "Jobbene, med Godkjenn og Stopp", files = "Filendringene, som du ser over og utfører" }
 
 [i18n.de]
-description = "Lässt KI-Agenten auf diesem Computer (Claude Code, Claude Desktop, jeder MCP-Client) deine Flotte lesen und Simulatoren über MavCrafts Befehlsprüfung und Überwachung fliegen. Echte Drohnen bleiben in dieser Alpha nur lesbar."
+description = "Lässt KI-Agenten auf diesem Computer (Claude Code, Claude Desktop, jeder MCP-Client) deine Flotte lesen, Simulatoren über MavCrafts Befehlsprüfung und Überwachung fliegen, deine Fluglogs lesen und Änderungen an den Dateien einer Drohne vorschlagen, die du prüfst und ausführst. Echte Drohnen können in dieser Alpha nicht geflogen werden."
 settings_help = { port = "Der MCP-Server hört nur auf 127.0.0.1, auf diesem Port. Ändere ihn, wenn ein anderes Programm ihn nutzt." }
-adds = { server = "MCP-Server auf diesem Computer (127.0.0.1)", chip = "Seine Aufträge, mit Freigeben und Stopp" }
+adds = { server = "MCP-Server auf diesem Computer (127.0.0.1)", chip = "Seine Aufträge, mit Freigeben und Stopp", files = "Seine Dateiänderungen, zum Prüfen und Ausführen" }

@@ -59,7 +59,7 @@ Targets: `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`,
 A full-access plugin has `[native]` and nothing that needs a page: no
 `entry`, `service`, gadgets, pack contents or driver. Besides `system.full`
 it can ask for the host API's permissions (`telemetry.read`, `notify`,
-`storage`, `params.propose`, `mission.propose`, `flight.command`) and
+`storage`, `params.propose`, `mission.propose`, `flight.command`, `logs.read`, `vehicle.files`) and
 `local.server`. `net` isn't offered: its program can reach any host, so
 "only these domains" would be a promise MavCraft can't keep. `[[adds]]` and
 `[[commands]]` with an `open` link work as for other plugins.
@@ -131,6 +131,10 @@ any order (match them by `id`).
 | `flight.params` (rev. 2) | `{ vehicle, names }` (at most 20) → `{ NAME: number \| null }`, read only | `flight.command` |
 | `flight.jobs` (rev. 2) | `{}` → its own recent jobs, newest first | `flight.command` |
 | `flight.recipes` (rev. 2) | `{}` → `[{ id, firmware, class, vtol, versions, intents }]`: the intents proven in simulation per firmware, frame and version | `flight.command` |
+| `logs.list` (rev. 3) | `{ query?, kind?, limit? }` (kind `any`, `tlog`, `bin`, `ulg`) → `{ total, logs: [{ name, path, type, started, lengthS, … }] }`: the flight logs on this computer, newest first | `logs.read` |
+| `logs.read` (rev. 3) | `{ log, what, … }` → one look at a log (see below) | `logs.read` |
+| `files.list` / `files.read` (rev. 3) | `{ vehicle, path }` → `{ path, entries: [{ name, dir, size }] }` / `{ path, size, text }` (or `base64` when it isn't text; at most 512 KB) | `vehicle.files` |
+| `files.propose` / `files.proposal` (rev. 3) | `{ vehicle, changes, note? }` → `{ id, changes }`: a card for the pilot / `{ id }` → `{ state, done, error? }`: how it went (see below) | `vehicle.files` |
 | `settings.get` (rev. 2) | `{}` → `{ id: value }`: its `[[settings]]` as the pilot set them, defaults otherwise | none |
 | `status.set` (rev. 2) | `{ lines?, copy? }` → `null`: a read-only block on its page, below its state (see below); `{}` clears it | none |
 
@@ -147,7 +151,27 @@ settings; params are every value, as `settings.get` gives them) and
 checks it and says "update MavCraft" instead of failing on an unknown method.
 Revision 2 added `flight.validate`, `flight.state`, `flight.params`,
 `flight.jobs`, `flight.recipes`, `settings.get`, `status.set`, the `settings`
-notification, `flight.abort`'s `reason` and the data folder.
+notification, `flight.abort`'s `reason` and the data folder. Revision 3 added
+`logs.*` and `files.*`. A MavCraft without them leaves a plugin that asks for
+`logs.read` or `vehicle.files` out of its list.
+
+**Logs.** `log` is `"latest"`, `"open"` (the one open in Log review), or a
+name or path from `logs.list`; no other file can be read. `what` is `summary`
+(start here), `moment` (`t`, `before?`, `after?`), `values` (`message`,
+`field`, `from?`, `to?`, `armed_only?`, `points?`), `fields` (`query`),
+`events` (`from?`, `to?`, `query?`) or `params` (`query`). Times are seconds
+from the start of the log; positions are left out. Wait up to two minutes for
+the first look at a big log.
+
+**Files on the drone.** `vehicle` is the system id of the drone MavCraft
+shows; another one is refused, and so is every call while it is armed.
+`changes` is a list of at most 50, made in order: `{ op: "write", path, text
+| base64 }`, `{ op: "delete", path }`, `{ op: "mkdir", path }`, `{ op:
+"rename", from, to }`, with full paths and never in ArduPilot's `@` folders.
+Nothing is written before the pilot has reviewed the files and pressed **Make
+changes**. A file is sent as `<name>.new` and the old one waits as `<name>.old`
+until the new one is in place, so those two names must be free. `files.proposal` says `waiting`, `working`, `done`, `failed`
+(after `done` changes, with `error`) or `dismissed`.
 
 **Settings.** A full-access plugin can have `[[settings]]` in plugin.toml,
 like a UI plugin ([sdk.md](sdk.md#settings)); its page shows them, the

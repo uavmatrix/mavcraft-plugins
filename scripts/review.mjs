@@ -9,7 +9,8 @@
 // A pack may be merged by the auto-merge workflow once Check is green. A
 // maintainer has to review everything else:
 // - code: ui plugins, drivers and full-access plugins;
-// - Lua scripts for the drone (vehicle.scripts), even in a pack;
+// - Lua scripts for the drone (vehicle.scripts), even in a pack, and changes
+//   to its files (vehicle.files);
 // - a permission the published version didn't have;
 // - flight.command, device.port, ui.replace and system.full, always;
 // - official listings, and deleting a listing.
@@ -23,7 +24,7 @@ const index = JSON.parse(fs.readFileSync(indexFile, "utf8"));
 const previous = readPrevious(arg(args, "--previous", null));
 const changed = args_all(args, "--changed");
 const deleted = args_all(args, "--deleted");
-const ALWAYS = ["flight.command", "device.port", "ui.replace", "system.full", "vehicle.scripts"];
+const ALWAYS = ["flight.command", "device.port", "ui.replace", "system.full", "vehicle.scripts", "vehicle.files"];
 
 const result = [];
 for (const id of deleted) result.push({ id, auto: false, reasons: ["removes a listing"] });
