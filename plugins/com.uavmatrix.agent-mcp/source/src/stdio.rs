@@ -61,7 +61,7 @@ pub fn post(info: &ServerInfo, msg: &str) -> Result<Option<String>, String> {
     let addr = SocketAddr::from(([127, 0, 0, 1], info.port));
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(3))
         .map_err(|e| format!("can't reach the Agent MCP in MavCraft: {e}"))?;
-    s.set_read_timeout(Some(Duration::from_secs(90))).ok();
+    s.set_read_timeout(Some(Duration::from_secs(150))).ok();
     let req = format!(
         "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         info.port,

@@ -10,7 +10,8 @@
 //! MavCraft's command gate and supervisor decide what reaches a vehicle,
 //! with the pilot's grants for this plugin (Flight access) and the pilot's
 //! limits. There is no tool that sends a MAVLink message, sets a mode or
-//! writes a parameter, and the host API has no way to do so either.
+//! writes a parameter, and the host API has no way to do so either. A change
+//! to a file on a vehicle is a proposal the pilot reviews and makes.
 
 pub mod app;
 pub mod host;
@@ -28,8 +29,8 @@ pub const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05
 /// The file in the plugin's data folder with the port and the token.
 pub const INFO_FILE: &str = "server.json";
 
-/// The host API revision this program needs (settings, status, flight.state...).
-pub const NEEDS_REVISION: u32 = 2;
+/// The host API revision this program needs (logs, files).
+pub const NEEDS_REVISION: u32 = 3;
 
 /// A new random token: 32 bytes as 64 hex characters.
 pub fn new_token() -> std::io::Result<String> {

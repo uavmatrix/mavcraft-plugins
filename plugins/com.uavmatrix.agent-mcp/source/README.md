@@ -1,8 +1,9 @@
 # Agent MCP (official, full access)
 
 Lets AI agents on this computer (Claude Code, Claude Desktop, any
-[MCP](https://modelcontextprotocol.io) client) read the fleet and fly drones
-through MavCraft's command gate and supervisor. It used to be built into
+[MCP](https://modelcontextprotocol.io) client) read the fleet, fly drones
+through MavCraft's command gate and supervisor, read flight logs and propose
+changes to a drone's files. It used to be built into
 MavCraft; it is now a full-access plugin on the host API, with no more
 rights than any other flying plugin.
 
@@ -19,6 +20,15 @@ MCP client ── HTTP on 127.0.0.1 + bearer token ──▶ agent-mcp ── ho
   `flight.jobs`; the `mavcraft://recipes` resource → `flight.recipes`. There
   is no tool that sends MAVLink, sets a mode or writes a parameter, and the
   host API has none either.
+- **Flight logs**: `logs_list` → `logs.list`, `log_read` → `logs.read`: the
+  logs on this computer through MavCraft's log reader (summary, a moment, a
+  field's values, events, parameters), without positions.
+- **Files on the drone**: `files_list` → `files.list`, `file_read` →
+  `files.read`: the drone MavCraft shows, only while it is disarmed.
+  `files_propose` → `files.propose` writes nothing: the pilot gets a card in
+  MavCraft, sees every file and what it replaces, and makes the changes or
+  closes it; `files_proposal` → `files.proposal` says how it went. At most
+  two log or file calls run at once, so they never hold back a `job_abort`.
 - **The pilot decides**, in MavCraft: per drone under **Flight access** on
   this plugin's page (read only, ask each job, without asking), and the
   limits under **App › Plugins › Limits for flying plugins**.
@@ -41,7 +51,7 @@ MCP client ── HTTP on 127.0.0.1 + bearer token ──▶ agent-mcp ── ho
   program copies itself to `<data folder>/bin/` so this path stays the same
   across updates; the copy buttons use it.
 
-Needs MavCraft with host API revision 2 (it exits with code 3 and says so
+Needs MavCraft with host API revision 3 (it exits with code 3 and says so
 on an older one).
 
 ## Build
@@ -74,7 +84,7 @@ cargo clippy --all-targets -- -D warnings
 the host API on its stdin and stdout, and talks MCP to it over HTTP and
 through `--stdio`: the token, Host and Origin checks, only JSON POSTs, the
 tool list, that each tool is one host call (and nothing else reaches
-MavCraft), refusals and missing grants, long polls woken by `job`
+MavCraft), logs and file proposals, refusals and missing grants, long polls woken by `job`
 notifications, an abort through the bridge past a waiting long poll, a new
 port from the `settings` notification, the token kept across restarts, the
 status block without the token, `shutdown`, and an old MavCraft. What the
@@ -90,5 +100,8 @@ gate and supervisor decide is tested in MavCraft (`crates/mavcraft-agent`).
 3. Under **Flight access**, allow the simulator (*Ask each job* first).
    Ask the agent to describe the fleet, then to take off to 10 m: the job
    waits for **Approve** in the top bar.
+4. Ask it what happened in the latest flight log, then to put a small Lua
+   script on the simulator: **Review** on the card shows it, and **Make
+   changes** writes it.
 
 License: GPL-3.0-or-later (see `LICENSE`).

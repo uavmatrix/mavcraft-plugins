@@ -67,6 +67,7 @@ Nothing installs by itself. Pilots install, and updates wait until every drone i
 | --- | --- |
 | UI plugins, drivers, full-access plugins | They are code. |
 | A permission the published version didn't have | The pilot is asked again; so are we. |
+| `vehicle.files` | It can propose changes to files on the drone, such as the scripts it runs. |
 | `flight.command` | It can fly the drone. Needs a recorded simulator test of what it does. |
 | `device.port` | A driver writes to a device on the pilot's computer. The reviewer checks that the `.wasm` comes from the source next to it. |
 | `ui.replace` | It stands in for a built-in view; it must stay readable and honest about what it is. |

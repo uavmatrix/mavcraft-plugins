@@ -122,9 +122,11 @@ Ask only for what you use. The pilot sees the list, worst first, before installi
 | `device.port` | read and write the one port the pilot assigns, and publish the values in `[driver]` | driver | high |
 | `vehicle.scripts` | offer Lua scripts (`[[scripts]]`) the pilot can install on the flight controller | pack | high |
 | `flight.command` | typed flight plans through MavCraft's command gate and supervisor; red **Flies the drone** badge, each drone granted separately, simulators only for now | ui, native | high |
+| `logs.read` | read the flight logs on this computer through MavCraft's log reader, without positions | native | medium |
+| `vehicle.files` | list and read files on the shown drone while it is disarmed, and propose changes the pilot reviews and makes | native | high |
 | `system.full` | run its own program with the user's full rights on this computer; biggest red label, **Full access to this computer**, its own tick at every install and update | native | full |
 
-There is no permission for raw MAVLink, writing parameters without the pilot, arming outside the gate, links or files. A driver's port is one the pilot picks, never a drone link.
+There is no permission for raw MAVLink, writing parameters without the pilot, arming outside the gate, links, or changing files without the pilot. A driver's port is one the pilot picks, never a drone link.
 
 ### Commands
 

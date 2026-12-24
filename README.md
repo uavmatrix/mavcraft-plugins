@@ -105,7 +105,7 @@ Read the [developer guide](docs/developing.md) for the full walk-through, and th
    ```
 
 3. **Check** builds your plugin from that commit and reports any problem in `plugin.toml`.
-4. **Packs** merge by themselves when Check is green. Everything else (code, a new permission, `flight.command`, `device.port`, `ui.replace`, `system.full`, Lua scripts for the drone) waits for a maintainer to review the code and the permissions.
+4. **Packs** merge by themselves when Check is green. Everything else (code, a new permission, `flight.command`, `device.port`, `ui.replace`, `system.full`, Lua scripts or file changes for the drone) waits for a maintainer to review the code and the permissions.
 5. After the merge, it shows in MavCraft under **Community** within the hour.
 
 To update, change `commit` and raise `version` in your `plugin.toml`. A published version never changes. Details in [docs/publishing.md](docs/publishing.md).
