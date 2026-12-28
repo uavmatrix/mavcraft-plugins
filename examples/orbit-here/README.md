@@ -2,6 +2,7 @@
 
 An example **flying plugin**: a gadget whose **Orbit here** button orbits
 the shown drone around where it is, 30 m out, for a minute, then holds.
+It works on PX4 copters: ArduPilot copters have no orbit command.
 
 It asks for `flight.command`. That does not give it the drone. It sends a
 typed plan (orbit, then hold) to MavCraft's **command gate**, the same one
@@ -12,11 +13,11 @@ limits, the supervisor flies it, and the pilot can take over at any time
 | File | What it shows you |
 | --- | --- |
 | `plugin.toml` | `flight.command` and `vehicles = ["copter"]` |
-| `main.js` | `flight.vehicles`, `flight.run`, `flight.abort`, the `job` event, refusals |
+| `main.js` | `flight.vehicles` (`level`, `intents_now`), `flight.run`, `flight.abort`, the `job` event, refusals |
 
 ## Try it
 
-1. Start a copter simulator from the Simulator drawer. **Simulators only**:
+1. Start a **PX4** copter from the Simulator drawer. **Simulators only**:
    in this version every real drone is refused.
 2. **Plugins › Load from folder…** and pick this folder. It carries a red
    **Flies the drone** badge.
